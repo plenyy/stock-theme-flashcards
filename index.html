@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>국내주식 테마 플래시카드</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #162033;
+      --line: #26344d;
+      --text: #e5edf7;
+      --muted: #94a3b8;
+      --ok: #10b981;
+      --bad: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    .app { width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: 12px; }
+    header {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      background: rgba(17, 24, 39, 0.85); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px;
+    }
+    .title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .header-actions { display: flex; gap: 6px; }
+    .session-badge {
+      background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.4);
+      font-weight: 700; font-size: 13px; padding: 3px 8px; border-radius: 999px;
+    }
+    .session-badge.review-mode {
+      background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45);
+    }
+    .date-badge { font-size: 12px; color: var(--muted); }
+    button {
+      background: var(--panel); color: var(--text); border: 1px solid var(--line);
+      border-radius: 10px; padding: 7px 11px; font-size: 13px; cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.review-tab {
+      border-color: rgba(239, 68, 68, 0.45); color: #fca5a5;
+    }
+    button.review-tab.active {
+      background: var(--bad); color: #fff; border-color: var(--bad); font-weight: 700;
+    }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filters button.active { background: var(--accent); color: #061220; border-color: var(--accent); font-weight: 700; }
+    .status-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); padding: 0 4px; }
+    .stage {
+      position: relative; height: 320px; perspective: 1200px;
+      touch-action: none; user-select: none;
+    }
+    .card {
+      width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+    }
+    .card.flipped { transform: rotateY(180deg); }
+    .card.exit-up { transform: translateY(-90px) scale(0.96); opacity: 0; transition: transform 0.26s ease, opacity 0.26s ease; }
+    .card.exit-down { transform: translateY(90px) scale(0.96); opacity: 0; transition: transform 0.26s ease, opacity 0.26s ease; }
+    .card.enter-prep { opacity: 0; transform: translateY(24px) scale(0.98); transition: none; }
+    .face {
+      position: absolute; inset: 0; backface-visibility: hidden;
+      background: var(--card); border: 2px solid var(--line); border-radius: 22px;
+      padding: 22px; display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.35);
+    }
+    .face.back { transform: rotateY(180deg); }
+    .face.state-known { border-color: var(--ok); box-shadow: 0 0 0 2px rgba(16,185,129,0.25); }
+    .face.state-review { border-color: var(--bad); box-shadow: 0 0 0 2px rgba(239,68,68,0.25); }
+    .meta-line { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+    .stock-name { text-align: center; font-size: 32px; font-weight: 800; letter-spacing: -0.5px; }
+    .stock-code { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
+    .hint { text-align: center; font-size: 12px; color: var(--muted); }
+    .tags { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 0; }
+    .tag { background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd; padding: 6px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+    .note { text-align: center; font-size: 14px; color: #cbd5e1; line-height: 1.5; }
+    .controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .btn-known { border-color: rgba(16,185,129,0.5); color: #6ee7b7; }
+    .btn-review { border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+    .summary, .modal-backdrop {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px;
+    }
+    .summary-actions { display: flex; gap: 10px; margin-top: 16px; }
+    .summary-actions button { flex: 1; padding: 12px; font-weight: 700; }
+    .primary { background: var(--accent); color: #061220; border-color: var(--accent); }
+    .modal-backdrop {
+      position: fixed; inset: 0; border-radius: 0; background: rgba(2, 6, 23, 0.78);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal { width: 100%; max-width: 460px; max-height: 80dvh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
+    .history-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title-wrap">
+        <span class="session-badge" id="sessionBadge">#1</span>
+        <span class="date-badge" id="asOfBadge">기준일</span>
+      </div>
+      <div class="header-actions">
+        <button id="reviewModeBtn" type="button" class="review-tab">복습하기 (0)</button>
+        <button id="openHistoryBtn" type="button">기록</button>
+      </div>
+    </header>
+
+    <div class="filters" id="tierFilters">
+      <button type="button" data-tier="ALL" class="active">전체</button>
+      <button type="button" data-tier="1조↑">1조↑</button>
+      <button type="button" data-tier="1,000억~1조">1,000억~1조</button>
+    </div>
+
+    <div class="status-row">
+      <span id="progressText">0 / 0</span>
+      <span id="tallyText">알고 있음 0 · 모름 0</span>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="card" id="card">
+        <div class="face front" id="frontFace">
+          <div class="meta-line"><span id="frontMarket">KOSPI</span><span id="frontTier">1조↑</span></div>
+          <div>
+            <div class="stock-name" id="stockName">-</div>
+            <div class="stock-code" id="stockCode">-</div>
+          </div>
+          <div class="hint">터치/Space 뒤집기 · ↑/위 스와이프 알고 있음 · ↓/아래 스와이프 모름</div>
+        </div>
+        <div class="face back" id="backFace">
+          <div class="meta-line"><span id="backStatus">미분류</span><span id="backTier">1조↑</span></div>
+          <div>
+            <div class="tags" id="themeTags"></div>
+            <div class="note" id="stockNote"></div>
+          </div>
+          <div class="hint">다시 터치하면 앞면으로 돌아갑니다</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" id="controls">
+      <button type="button" id="prevBtn">← 이전</button>
+      <button type="button" id="knownBtn" class="btn-known">↑ 알고있음</button>
+      <button type="button" id="reviewBtn" class="btn-review">↓ 모름</button>
+      <button type="button" id="nextBtn">다음 →</button>
+    </div>
+
+    <div class="summary hidden" id="summaryBox">
+      <h2 style="margin:0 0 8px;font-size:20px;" id="summaryTitle">퀴즈 #1 완료</h2>
+      <p style="margin:0;color:var(--muted);" id="summaryCounts"></p>
+      <div class="summary-actions">
+        <button type="button" id="endQuizBtn">퀴즈 종료</button>
+        <button type="button" id="restartQuizBtn" class="primary">새로운 퀴즈 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong>퀴즈 회차 기록</strong>
+        <button type="button" id="closeHistoryBtn">닫기</button>
+      </div>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <script>
+    const dataset = {
+      meta: {
+        dataset_name: "KRX 테마 플래시카드 1차 덱",
+        as_of_date: "2026-12-22",
+        filters: { min_market_cap_krw: 100000000000, exclude_preferred: true, exclude_spac: true }
+      },
+      // 추후 실제 정리하신 종목 리스트로 이 배열만 교체하면 됩니다.
+      stocks: [
+        { code: "005930", name: "삼성전자", market: "KOSPI", tier: "1조↑", themes: ["반도체", "HBM", "AI메모리"], note: "국내 대표 종합 반도체" },
+        { code: "000660", name: "SK하이닉스", market: "KOSPI", tier: "1조↑", themes: ["HBM", "AI반도체", "D램"], note: "AI 서버용 고대역폭 메모리 주력" },
+        { code: "247540", name: "에코프로비엠", market: "KOSDAQ", tier: "1조↑", themes: ["2차전지", "양극재"], note: "하이니켈 양극재 전문" },
+        { code: "034020", name: "두산에너빌리티", market: "KOSPI", tier: "1조↑", themes: ["원전", "SMR", "가스터빈"], note: "원전 기자재 및 소형모듈원전" },
+        { code: "042660", name: "한화오션", market: "KOSPI", tier: "1조↑", themes: ["조선", "방산", "LNG선"], note: "특수선 및 상선 건조" },
+        { code: "298040", name: "효성중공업", market: "KOSPI", tier: "1조↑", themes: ["전력기기", "변압기", "AI전력"], note: "초고압 변압기 및 그리드 설비" },
+        { code: "012450", name: "한화에어로스페이스", market: "KOSPI", tier: "1조↑", themes: ["방산", "우주항공", "엔진"], note: "K9 자주포 및 항공엔진" },
+        { code: "086520", name: "에코프로", market: "KOSDAQ", tier: "1조↑", themes: ["2차전지", "지주사"], note: "2차전지 소재 계열사 보유" },
+        { code: "196170", name: "알테오젠", market: "KOSDAQ", tier: "1조↑", themes: ["바이오", "플랫폼기술"], note: "피하주사 제형 변경 기술" },
+        { code: "066970", name: "엘앤에프", market: "KOSPI", tier: "1조↑", themes: ["2차전지", "양극재"], note: "NCMA 양극재 생산" },
+        { code: "267260", name: "HD현대일렉트릭", market: "KOSPI", tier: "1조↑", themes: ["전력기기", "AI전력"], note: "배전·송전 전력기기" },
+        { code: "006400", name: "삼성SDI", market: "KOSPI", tier: "1조↑", themes: ["2차전지", "전고체"], note: "각형·전고체 배터리 개발" },
+        { code: "403870", name: "HPSP", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체장비", "고압수소어닐링"], note: "전공정 열처리 장비" },
+        { code: "039030", name: "이오테크닉스", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체장비", "레이저"], note: "반도체 레이저 마커·드로잉" },
+        { code: "140860", name: "파크시스템스", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체계측", "원자현미경"], note: "산업용 AFM 장비" },
+        { code: "277810", name: "레인보우로보틱스", market: "KOSDAQ", tier: "1,000억~1조", themes: ["로봇", "협동로봇"], note: "이족보행·협동로봇 개발" },
+        { code: "058470", name: "리노공업", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체테스트", "소켓"], note: "테스트 핀 및 소켓" },
+        { code: "001570", name: "금양", market: "KOSPI", tier: "1,000억~1조", themes: ["2차전지", "원통형배터리"], note: "4695 배터리 관련 테마" },
+        { code: "095340", name: "ISC", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체테스트", "CXL"], note: "실리콘 러버 소켓" },
+        { code: "329180", name: "HD현대중공업", market: "KOSPI", tier: "1조↑", themes: ["조선", "엔진", "해양방산"], note: "대형 조선 및 선박엔진" },
+        { code: "003670", name: "포스코퓨처엠", market: "KOSPI", tier: "1조↑", themes: ["2차전지", "양극재", "음극재"], note: "양·음극재 동시 생산" },
+        { code: "042700", name: "한미반도체", market: "KOSPI", tier: "1조↑", themes: ["HBM", "TC본더", "반도체장비"], note: "HBM 패키징 장비" },
+        { code: "028260", name: "삼성물산", market: "KOSPI", tier: "1조↑", themes: ["지주사", "원전", "바이오지분"], note: "건설·상사·바이오 지분" },
+        { code: "214150", name: "클래시스", market: "KOSDAQ", tier: "1,000억~1조", themes: ["미용의료", "에스테틱"], note: "집속초음파 의료기기" }
+      ]
+    };
+
+    const STORAGE_KEY = "krx_theme_flashcard_sessions_v1";
+    const REVIEW_KEY = "krx_theme_review_pool_v1";
+    const QUIZ_SIZE = 20;
+
+    let currentTier = "ALL";
+    let mode = "quiz"; // "quiz" | "review"
+    let sessions = loadJSON(STORAGE_KEY, []);
+    let reviewCodes = loadJSON(REVIEW_KEY, []);
+    let reviewItems = [];
+    let currentSessionId = null;
+    let index = 0;
+    let isFlipped = false;
+    let isAnimating = false;
+
+    const el = {
+      sessionBadge: document.getElementById("sessionBadge"),
+      asOfBadge: document.getElementById("asOfBadge"),
+      reviewModeBtn: document.getElementById("reviewModeBtn"),
+      tierFilters: document.getElementById("tierFilters"),
+      progressText: document.getElementById("progressText"),
+      tallyText: document.getElementById("tallyText"),
+      card: document.getElementById("card"),
+      frontFace: document.getElementById("frontFace"),
+      backFace: document.getElementById("backFace"),
+      frontMarket: document.getElementById("frontMarket"),
+      frontTier: document.getElementById("frontTier"),
+      stockName: document.getElementById("stockName"),
+      stockCode: document.getElementById("stockCode"),
+      backStatus: document.getElementById("backStatus"),
+      backTier: document.getElementById("backTier"),
+      themeTags: document.getElementById("themeTags"),
+      stockNote: document.getElementById("stockNote"),
+      summaryBox: document.getElementById("summaryBox"),
+      summaryTitle: document.getElementById("summaryTitle"),
+      summaryCounts: document.getElementById("summaryCounts"),
+      restartQuizBtn: document.getElementById("restartQuizBtn"),
+      controls: document.getElementById("controls"),
+      stage: document.getElementById("stage"),
+      historyModal: document.getElementById("historyModal"),
+      historyList: document.getElementById("historyList")
+    };
+
+    function loadJSON(key, fallback) {
+      try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+      catch { return fallback; }
+    }
+    function saveSessions() { localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions)); }
+    function saveReviewPool() {
+      localStorage.setItem(REVIEW_KEY, JSON.stringify(reviewCodes));
+      updateReviewButton();
+    }
+    function updateReviewButton() {
+      el.reviewModeBtn.textContent = `복습하기 (${reviewCodes.length})`;
+      el.reviewModeBtn.classList.toggle("active", mode === "review");
+    }
+    function addToReviewPool(code) {
+      if (!reviewCodes.includes(code)) {
+        reviewCodes.push(code);
+        saveReviewPool();
+      }
+    }
+    function removeFromReviewPool(code) {
+      reviewCodes = reviewCodes.filter(c => c !== code);
+      saveReviewPool();
+    }
+    function getSession() { return sessions.find(s => s.id === currentSessionId); }
+    function getActiveItems() {
+      return mode === "review" ? reviewItems : (getSession()?.items || []);
+    }
+
+    function pickRandomStocks(tier) {
+      const pool = tier === "ALL" ? dataset.stocks : dataset.stocks.filter(s => s.tier === tier);
+      const copy = [...pool];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy.slice(0, QUIZ_SIZE);
+    }
+
+    function startNewSession(tier = currentTier) {
+      mode = "quiz";
+      const nextNum = sessions.length ? Math.max(...sessions.map(s => s.id)) + 1 : 1;
+      const items = pickRandomStocks(tier).map(stock => ({ ...stock, status: null }));
+      const session = { id: nextNum, tier, createdAt: new Date().toISOString(), completed: false, items };
+      sessions.unshift(session);
+      currentSessionId = session.id;
+      index = 0;
+      isFlipped = false;
+      saveSessions();
+      render();
+    }
+
+    function startReviewMode() {
+      if (!reviewCodes.length) {
+        alert("아직 복습할 종목이 없습니다! 퀴즈에서 '모름'을 누르면 여기에 자동으로 모입니다.");
+        return;
+      }
+      mode = "review";
+      reviewItems = dataset.stocks
+        .filter(s => reviewCodes.includes(s.code))
+        .map(s => ({ ...s, status: "review" }));
+      index = 0;
+      isFlipped = false;
+      render();
+    }
+
+    function getCounts(items) {
+      const known = items.filter(i => i.status === "known").length;
+      const review = items.filter(i => i.status === "review").length;
+      return { known, review };
+    }
+
+    function render() {
+      el.asOfBadge.textContent = `${dataset.meta.as_of_date} 기준`;
+      updateReviewButton();
+
+      const items = getActiveItems();
+      const session = getSession();
+
+      if (mode === "review") {
+        el.sessionBadge.textContent = "복습 모드";
+        el.sessionBadge.classList.add("review-mode");
+        el.tierFilters.classList.add("hidden");
+      } else {
+        el.sessionBadge.textContent = session ? `#${session.id}` : "#1";
+        el.sessionBadge.classList.remove("review-mode");
+        el.tierFilters.classList.remove("hidden");
+      }
+
+      const { known, review } = getCounts(items);
+      el.progressText.textContent = items.length ? `${Math.min(index + 1, items.length)} / ${items.length}` : "0 / 0";
+      el.tallyText.textContent = mode === "review"
+        ? `남은 복습 ${reviewCodes.length}개`
+        : `알고 있음 ${known} · 모름 ${review}`;
+
+      const finished = items.length === 0 || index >= items.length;
+      if (finished) {
+        el.stage.classList.add("hidden");
+        el.controls.classList.add("hidden");
+        el.summaryBox.classList.remove("hidden");
+        if (mode === "review") {
+          el.summaryTitle.textContent = "복습 완료!";
+          el.summaryCounts.textContent = `남은 복습 대상: ${reviewCodes.length}개`;
+          el.restartQuizBtn.textContent = "새 퀴즈 시작";
+        } else {
+          if (session) { session.completed = true; saveSessions(); }
+          el.summaryTitle.textContent = `퀴즈 #${session.id} 완료`;
+          el.summaryCounts.textContent = `알고 있음 ${known}개 · 모름(복습) ${review}개 (총 ${items.length}문항)`;
+          el.restartQuizBtn.textContent = "새로운 퀴즈 시작";
+        }
+        return;
+      }
+
+      el.stage.classList.remove("hidden");
+      el.controls.classList.remove("hidden");
+      el.summaryBox.classList.add("hidden");
+
+      const item = items[index];
+      el.frontMarket.textContent = item.market;
+      el.frontTier.textContent = item.tier;
+      el.stockName.textContent = item.name;
+      el.stockCode.textContent = item.code;
+      el.backTier.textContent = item.tier;
+      el.stockNote.textContent = item.note || "";
+      el.themeTags.innerHTML = item.themes.map(t => `<span class="tag">${t}</span>`).join("");
+
+      el.frontFace.classList.remove("state-known", "state-review");
+      el.backFace.classList.remove("state-known", "state-review");
+      if (item.status === "known") {
+        el.frontFace.classList.add("state-known");
+        el.backFace.classList.add("state-known");
+        el.backStatus.textContent = "알고 있음";
+      } else if (item.status === "review") {
+        el.frontFace.classList.add("state-review");
+        el.backFace.classList.add("state-review");
+        el.backStatus.textContent = "모름 (복습)";
+      } else {
+        el.backStatus.textContent = "미분류";
+      }
+      el.card.classList.toggle("flipped", isFlipped);
+    }
+
+    function flipCard() {
+      if (isAnimating) return;
+      isFlipped = !isFlipped;
+      el.card.classList.toggle("flipped", isFlipped);
+    }
+
+    function gradeAndAdvance(status, direction) {
+      const items = getActiveItems();
+      if (!items.length || index >= items.length || isAnimating) return;
+      isAnimating = true;
+
+      const currentItem = items[index];
+      currentItem.status = status;
+
+      if (status === "review") addToReviewPool(currentItem.code);
+      else if (mode === "review" && status === "known") removeFromReviewPool(currentItem.code);
+
+      if (mode === "quiz") saveSessions();
+
+      el.frontFace.classList.toggle("state-known", status === "known");
+      el.frontFace.classList.toggle("state-review", status === "review");
+      el.card.classList.add(direction === "up" ? "exit-up" : "exit-down");
+
+      setTimeout(() => {
+        el.card.classList.remove("exit-up", "exit-down", "flipped");
+        isFlipped = false;
+        index += 1;
+        el.card.classList.add("enter-prep");
+        render();
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            el.card.classList.remove("enter-prep");
+            isAnimating = false;
+          });
+        });
+      }, 260);
+    }
+
+    function moveCard(delta) {
+      const items = getActiveItems();
+      if (isAnimating) return;
+      const next = index + delta;
+      if (next < 0 || next >= items.length) return;
+      index = next;
+      isFlipped = false;
+      render();
+    }
+
+    document.querySelectorAll("#tierFilters button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll("#tierFilters button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentTier = btn.dataset.tier;
+        startNewSession(currentTier);
+      });
+    });
+
+    el.reviewModeBtn.addEventListener("click", () => {
+      if (mode === "review") {
+        mode = "quiz";
+        index = 0;
+        isFlipped = false;
+        render();
+      } else {
+        startReviewMode();
+      }
+    });
+
+    el.card.addEventListener("click", flipCard);
+    document.getElementById("prevBtn").addEventListener("click", () => moveCard(-1));
+    document.getElementById("nextBtn").addEventListener("click", () => moveCard(1));
+    document.getElementById("knownBtn").addEventListener("click", () => gradeAndAdvance("known", "up"));
+    document.getElementById("reviewBtn").addEventListener("click", () => gradeAndAdvance("review", "down"));
+
+    document.getElementById("restartQuizBtn").addEventListener("click", () => startNewSession(currentTier));
+    document.getElementById("endQuizBtn").addEventListener("click", openHistory);
+
+    document.addEventListener("keydown", (e) => {
+      if (el.historyModal.classList.contains("open")) return;
+      if (e.code === "Space" || e.key === "Enter") { e.preventDefault(); flipCard(); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); gradeAndAdvance("known", "up"); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); gradeAndAdvance("review", "down"); }
+      else if (e.key === "ArrowLeft") moveCard(-1);
+      else if (e.key === "ArrowRight") moveCard(1);
+    });
+
+    let touchStartX = 0, touchStartY = 0;
+    el.stage.addEventListener("touchstart", (e) => {
+      const t = e.touches[0];
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+    }, { passive: true });
+
+    el.stage.addEventListener("touchend", (e) => {
+      const t = e.changedTouches[0];
+      const dx = t.clientX - touchStartX;
+      const dy = t.clientY - touchStartY;
+      const threshold = 45;
+      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > threshold) {
+        if (dy < 0) gradeAndAdvance("known", "up");
+        else gradeAndAdvance("review", "down");
+      } else if (Math.abs(dx) > threshold) {
+        if (dx < 0) moveCard(1);
+        else moveCard(-1);
+      }
+    }, { passive: true });
+
+    function openHistory() {
+      el.historyList.innerHTML = sessions.map(s => {
+        const { known, review } = getCounts(s.items);
+        const reviewNames = s.items.filter(i => i.status === "review").map(i => i.name).join(", ") || "없음";
+        return `
+          <div class="history-item">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>#${s.id} (${s.tier})</strong>
+              <button type="button" onclick="loadSession(${s.id})">열기</button>
+            </div>
+            <div style="font-size:13px;color:var(--muted);margin-top:6px;">
+              알고 있음 ${known} · 모름 ${review} · ${s.completed ? "완료" : "진행중"}
+            </div>
+            <div style="font-size:12px;color:#fca5a5;margin-top:6px;">복습 대상: ${reviewNames}</div>
+          </div>
+        `;
+      }).join("");
+      el.historyModal.classList.add("open");
+    }
+
+    window.loadSession = function(id) {
+      mode = "quiz";
+      currentSessionId = id;
+      index = 0;
+      isFlipped = false;
+      el.historyModal.classList.remove("open");
+      render();
+    };
+
+    document.getElementById("openHistoryBtn").addEventListener("click", openHistory);
+document.getElementById("closeHistoryBtn").addEventListener("click", () => el.historyModal.classList.remove("open"));
+
+// 모달 바깥(어두운 배경) 클릭/터치 시 닫기
+el.historyModal.addEventListener("click", (e) => {
+  if (e.target === el.historyModal) {
+    el.historyModal.classList.remove("open");
+  }
+});
+
+// PC에서 ESC 키로 닫기
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && el.historyModal.classList.contains("open")) {
+    el.historyModal.classList.remove("open");
+  }
+});
+
+
+    if (sessions.length) {
+      currentSessionId = sessions[0].id;
+      render();
+    } else {
+      startNewSession("ALL");
+    }
+  </script>
+</body>
+</html>
