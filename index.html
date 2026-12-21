@@ -57,6 +57,22 @@
     .filters { display: flex; gap: 6px; flex-wrap: wrap; }
     .filters button.active { background: var(--accent); color: #061220; border-color: var(--accent); font-weight: 700; }
     .status-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); padding: 0 4px; }
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: rgba(148, 163, 184, 0.22);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #eab308, #facc15);
+      border-radius: 999px;
+      transition: width 0.28s ease;
+    }
+
     .stage {
       position: relative; height: 320px; perspective: 1200px;
       touch-action: none; user-select: none;
@@ -68,6 +84,8 @@
     .card.flipped { transform: rotateY(180deg); }
     .card.exit-up { transform: translateY(-90px) scale(0.96); opacity: 0; transition: transform 0.26s ease, opacity 0.26s ease; }
     .card.exit-down { transform: translateY(90px) scale(0.96); opacity: 0; transition: transform 0.26s ease, opacity 0.26s ease; }
+    .card.exit-left { transform: translateX(-110px) scale(0.96); opacity: 0; transition: transform 0.26s ease, opacity 0.26s ease; }
+    .card.exit-right { transform: translateX(110px) scale(0.96); opacity: 0; transition: transform 0.26s ease, opacity 0.26s ease; }
     .card.enter-prep { opacity: 0; transform: translateY(24px) scale(0.98); transition: none; }
     .face {
       position: absolute; inset: 0; backface-visibility: hidden;
@@ -127,6 +145,12 @@
       <span id="progressText">0 / 0</span>
       <span id="tallyText">알고 있음 0 · 모름 0</span>
     </div>
+
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+    <div class="stage" id="stage">
+
+
 
     <div class="stage" id="stage">
       <div class="card" id="card">
@@ -233,6 +257,7 @@
       tierFilters: document.getElementById("tierFilters"),
       progressText: document.getElementById("progressText"),
       tallyText: document.getElementById("tallyText"),
+      progressFill: document.getElementById("progressFill"),
       card: document.getElementById("card"),
       frontFace: document.getElementById("frontFace"),
       backFace: document.getElementById("backFace"),
@@ -292,7 +317,16 @@
       return copy.slice(0, QUIZ_SIZE);
     }
 
+    function cleanupIncompleteSessions() {
+      const before = sessions.length;
+      sessions = sessions.filter(s => s.completed === true);
+      if (sessions.length !== before) {
+        saveSessions();
+      }
+    }
+
     function startNewSession(tier = currentTier) {
+      cleanupIncompleteSessions();
       mode = "quiz";
       const nextNum = sessions.length ? Math.max(...sessions.map(s => s.id)) + 1 : 1;
       const items = pickRandomStocks(tier).map(stock => ({ ...stock, status: null }));
@@ -304,6 +338,7 @@
       saveSessions();
       render();
     }
+
 
     function startReviewMode() {
       if (!reviewCodes.length) {
@@ -347,6 +382,10 @@
       el.tallyText.textContent = mode === "review"
         ? `남은 복습 ${reviewCodes.length}개`
         : `알고 있음 ${known} · 모름 ${review}`;
+      const doneCount = items.filter(i => i.status !== null).length;
+      const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
+      el.progressFill.style.width = `${pct}%`;
+
 
       const finished = items.length === 0 || index >= items.length;
       if (finished) {
@@ -438,9 +477,25 @@
       if (isAnimating) return;
       const next = index + delta;
       if (next < 0 || next >= items.length) return;
-      index = next;
-      isFlipped = false;
-      render();
+
+      isAnimating = true;
+      // 다음(delta > 0)이면 왼쪽으로 사라지고, 이전(delta < 0)이면 오른쪽으로 사라짐
+      const exitClass = delta > 0 ? "exit-left" : "exit-right";
+      el.card.classList.add(exitClass);
+
+      setTimeout(() => {
+        el.card.classList.remove("exit-left", "exit-right", "flipped");
+        isFlipped = false;
+        index = next;
+        el.card.classList.add("enter-prep");
+        render();
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            el.card.classList.remove("enter-prep");
+            isAnimating = false;
+          });
+        });
+      }, 260);
     }
 
     document.querySelectorAll("#tierFilters button").forEach(btn => {
@@ -549,12 +604,25 @@ document.addEventListener("keydown", (e) => {
 });
 
 
-    if (sessions.length) {
-      currentSessionId = sessions[0].id;
-      render();
-    } else {
-      startNewSession("ALL");
-    }
+    // 앱을 껐다 켜도 이전 미완료 회차를 이어받지 않고 새 퀴즈(초기 상태)로 시작
+    // (기존 회차 기록과 복습 목록은 localStorage에 그대로 유지됨)
+    localStorage.removeItem("krx_theme_flashcard_active_session_v1"); // 혹시 별도 키를 쓰면 정리
+    mode = "quiz";
+    currentTier = "ALL";
+    index = 0;
+    isFlipped = false;
+    document.querySelectorAll("#tierFilters button").forEach(b => {
+      b.classList.toggle("active", b.dataset.tier === "ALL");
+    });
+    startNewSession("ALL");
+    window.addEventListener("pagehide", () => {
+      const current = getSession();
+      if (current && !current.completed) {
+        cleanupIncompleteSessions();
+      }
+    });
+
+
   </script>
 </body>
 </html>
