@@ -14,6 +14,7 @@
       --muted: #94a3b8;
       --ok: #10b981;
       --bad: #ef4444;
+      --warn: #eab308;
       --accent: #38bdf8;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -48,6 +49,15 @@
       border-radius: 10px; padding: 7px 11px; font-size: 13px; cursor: pointer;
     }
     button:hover { border-color: var(--accent); }
+    button.reset-btn {
+      background: rgba(234, 179, 8, 0.16);
+      border-color: rgba(234, 179, 8, 0.6);
+      color: #fde047;
+      font-weight: 600;
+    }
+    button.reset-btn:hover {
+      border-color: #facc15;
+    }
     button.wrong-btn {
       background: rgba(239, 68, 68, 0.16);
       border-color: rgba(239, 68, 68, 0.55);
@@ -115,6 +125,7 @@
     .summary-actions button { flex: 1; padding: 12px; font-weight: 700; }
     .summary-hint { margin: 12px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
     .primary { background: var(--accent); color: #061220; border-color: var(--accent); }
+    .danger { background: var(--bad); color: #fff; border-color: var(--bad); }
     .modal-backdrop {
       position: fixed; inset: 0; border-radius: 0; background: rgba(2, 6, 23, 0.78);
       display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
@@ -122,7 +133,9 @@
     .modal-backdrop.open { display: flex; }
     .modal { width: 100%; max-width: 460px; max-height: 80dvh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
     .history-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
-    .wrong-count { color: #fca5a5; font-weight: 700; font-size: 13px; }
+    .wrong-stats { text-align: right; line-height: 1.45; }
+    .wrong-count { color: #fca5a5; font-weight: 700; font-size: 13px; display: block; }
+    .recover-count { color: #6ee7b7; font-weight: 700; font-size: 12px; display: block; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -134,6 +147,7 @@
         <span class="date-badge" id="asOfBadge">기준일</span>
       </div>
       <div class="header-actions">
+        <button id="resetBtn" type="button" class="reset-btn">초기화</button>
         <button id="wrongListBtn" type="button" class="wrong-btn">모름 (0)</button>
         <button id="reviewModeBtn" type="button">복습</button>
         <button id="openHistoryBtn" type="button">기록</button>
@@ -206,6 +220,16 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="resetModal">
+    <div class="modal" style="max-width:360px;text-align:center;">
+      <p style="margin:6px 0 18px;line-height:1.6;">모든 기록이 초기화 됩니다.<br>초기화 하시겠습니까?</p>
+      <div style="display:flex;gap:10px;">
+        <button type="button" id="confirmResetBtn" class="danger" style="flex:1;padding:11px;font-weight:700;">예</button>
+        <button type="button" id="cancelResetBtn" style="flex:1;padding:11px;font-weight:700;">아니오</button>
+      </div>
+    </div>
+  </div>
+
   <script src="./stocks_209.js"></script>
   <script>
     const dataset = {
@@ -218,14 +242,14 @@
     };
 
     const STORAGE_KEY = "krx_theme_flashcard_sessions_v3";
-    const REVIEW_KEY = "krx_theme_review_pool_v3";
     const WRONG_COUNTS_KEY = "krx_theme_wrong_counts_v3";
+    const RECOVER_COUNTS_KEY = "krx_theme_recover_counts_v3";
     const QUIZ_SIZE = 20;
 
     let mode = "quiz"; // "quiz" | "review"
     let sessions = loadJSON(STORAGE_KEY, []);
-    let reviewCodes = loadJSON(REVIEW_KEY, []);
     let wrongCounts = loadJSON(WRONG_COUNTS_KEY, {});
+    let recoverCounts = loadJSON(RECOVER_COUNTS_KEY, {});
     let reviewItems = [];
     let currentSessionId = null;
     let index = 0;
@@ -235,6 +259,7 @@
     const el = {
       sessionBadge: document.getElementById("sessionBadge"),
       asOfBadge: document.getElementById("asOfBadge"),
+      resetBtn: document.getElementById("resetBtn"),
       wrongListBtn: document.getElementById("wrongListBtn"),
       reviewModeBtn: document.getElementById("reviewModeBtn"),
       progressText: document.getElementById("progressText"),
@@ -256,7 +281,8 @@
       historyModal: document.getElementById("historyModal"),
       historyList: document.getElementById("historyList"),
       wrongModal: document.getElementById("wrongModal"),
-      wrongList: document.getElementById("wrongList")
+      wrongList: document.getElementById("wrongList"),
+      resetModal: document.getElementById("resetModal")
     };
 
     function loadJSON(key, fallback) {
@@ -264,12 +290,9 @@
       catch { return fallback; }
     }
     function saveSessions() { localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions)); }
-    function saveReviewPool() {
-      localStorage.setItem(REVIEW_KEY, JSON.stringify(reviewCodes));
-      updateHeaderButtons();
-    }
-    function saveWrongCounts() {
+    function saveWrongState() {
       localStorage.setItem(WRONG_COUNTS_KEY, JSON.stringify(wrongCounts));
+      localStorage.setItem(RECOVER_COUNTS_KEY, JSON.stringify(recoverCounts));
       updateHeaderButtons();
     }
     function getWrongEntries() {
@@ -277,33 +300,37 @@
         .filter(([, count]) => count > 0)
         .map(([code, count]) => {
           const stock = dataset.stocks.find(s => s.code === code);
+          const recover = recoverCounts[code] || 0;
           return {
             code,
             name: stock ? stock.name : code,
             themes: stock ? (stock.themes || []) : [],
-            count
+            count,
+            recover
           };
         })
-        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ko"));
+        .sort((a, b) => (b.count - b.recover) - (a.count - a.recover) || b.count - a.count || a.name.localeCompare(b.name, "ko"));
+    }
+    function getWrongCodes() {
+      return getWrongEntries().map(e => e.code);
     }
     function updateHeaderButtons() {
       const wrongEntries = getWrongEntries();
       el.wrongListBtn.textContent = `모름 (${wrongEntries.length})`;
       el.reviewModeBtn.classList.toggle("active", mode === "review");
     }
-    function addToReviewPool(code) {
-      if (!reviewCodes.includes(code)) {
-        reviewCodes.push(code);
-        saveReviewPool();
-      }
-    }
-    function removeFromReviewPool(code) {
-      reviewCodes = reviewCodes.filter(c => c !== code);
-      saveReviewPool();
-    }
     function recordWrongCount(code) {
       wrongCounts[code] = (wrongCounts[code] || 0) + 1;
-      saveWrongCounts();
+      saveWrongState();
+    }
+    function recordRecoverCount(code) {
+      if (!wrongCounts[code]) return;
+      recoverCounts[code] = (recoverCounts[code] || 0) + 1;
+      if (wrongCounts[code] - recoverCounts[code] < 0) {
+        delete wrongCounts[code];
+        delete recoverCounts[code];
+      }
+      saveWrongState();
     }
     function getSession() { return sessions.find(s => s.id === currentSessionId); }
     function getActiveItems() {
@@ -342,17 +369,31 @@
     }
 
     function startReviewMode() {
-      if (!reviewCodes.length) {
+      const wrongCodes = getWrongCodes();
+      if (!wrongCodes.length) {
         alert("아직 복습할 종목이 없습니다! 퀴즈에서 '모름'을 누르면 여기에 자동으로 모입니다.");
         return;
       }
       mode = "review";
       reviewItems = dataset.stocks
-        .filter(s => reviewCodes.includes(s.code))
+        .filter(s => wrongCodes.includes(s.code))
         .map(s => ({ ...s, status: "review" }));
       index = 0;
       isFlipped = false;
       render();
+    }
+
+    function resetAllData() {
+      sessions = [];
+      wrongCounts = {};
+      recoverCounts = {};
+      reviewItems = [];
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(WRONG_COUNTS_KEY);
+      localStorage.removeItem(RECOVER_COUNTS_KEY);
+      localStorage.removeItem("krx_theme_review_pool_v3");
+      el.resetModal.classList.remove("open");
+      startNewSession();
     }
 
     function getCounts(items) {
@@ -379,7 +420,7 @@
       const { known, review } = getCounts(items);
       el.progressText.textContent = items.length ? `${Math.min(index + 1, items.length)} / ${items.length}` : "0 / 0";
       el.tallyText.textContent = mode === "review"
-        ? `남은 복습 ${reviewCodes.length}개`
+        ? `남은 모름 ${getWrongCodes().length}개`
         : `알고 있음 ${known} · 모름 ${review}`;
       const doneCount = items.filter(i => i.status !== null).length;
       const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
@@ -392,7 +433,7 @@
         el.summaryBox.classList.remove("hidden");
         if (mode === "review") {
           el.summaryTitle.textContent = "복습 완료!";
-          el.summaryCounts.textContent = `남은 복습 대상: ${reviewCodes.length}개`;
+          el.summaryCounts.textContent = `남은 모름 목록: ${getWrongCodes().length}개`;
           el.restartQuizBtn.textContent = "새 퀴즈 시작";
         } else {
           if (session) { session.completed = true; saveSessions(); }
@@ -440,10 +481,9 @@
       currentItem.status = status;
 
       if (status === "review") {
-        addToReviewPool(currentItem.code);
         recordWrongCount(currentItem.code);
-      } else if (mode === "review" && status === "known") {
-        removeFromReviewPool(currentItem.code);
+      } else if (status === "known") {
+        recordRecoverCount(currentItem.code);
       }
 
       if (mode === "quiz") saveSessions();
@@ -505,8 +545,16 @@
     document.getElementById("restartQuizBtn").addEventListener("click", () => startNewSession());
     document.getElementById("endQuizBtn").addEventListener("click", openHistory);
 
+    el.resetBtn.addEventListener("click", () => el.resetModal.classList.add("open"));
+    document.getElementById("confirmResetBtn").addEventListener("click", resetAllData);
+    document.getElementById("cancelResetBtn").addEventListener("click", () => el.resetModal.classList.remove("open"));
+
     document.addEventListener("keydown", (e) => {
-      if (el.historyModal.classList.contains("open") || el.wrongModal.classList.contains("open")) return;
+      if (
+        el.historyModal.classList.contains("open") ||
+        el.wrongModal.classList.contains("open") ||
+        el.resetModal.classList.contains("open")
+      ) return;
       const isFinished = !el.summaryBox.classList.contains("hidden");
       if (isFinished) {
         if (e.code === "Space") {
@@ -567,12 +615,17 @@
       const entries = getWrongEntries();
       el.wrongList.innerHTML = entries.length ? entries.map(item => `
         <div class="history-item">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${item.name} <span style="color:var(--muted);font-weight:400;">(${item.code})</span></strong>
-            <span class="wrong-count">틀린 횟수 : ${item.count}</span>
-          </div>
-          <div style="font-size:12px;color:var(--muted);margin-top:6px;">
-            ${item.themes.join(", ") || "테마 없음"}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+            <div>
+              <strong>${item.name} <span style="color:var(--muted);font-weight:400;">(${item.code})</span></strong>
+              <div style="font-size:12px;color:var(--muted);margin-top:6px;">
+                ${item.themes.join(", ") || "테마 없음"}
+              </div>
+            </div>
+            <div class="wrong-stats">
+              <span class="wrong-count">틀린 횟수 : ${item.count}</span>
+              <span class="recover-count">다시 맞춘 횟수 : ${item.recover}</span>
+            </div>
           </div>
         </div>
       `).join("") : `<div style="color:var(--muted);font-size:13px;">아직 틀린 종목이 없습니다.</div>`;
@@ -599,11 +652,15 @@
     el.wrongModal.addEventListener("click", (e) => {
       if (e.target === el.wrongModal) el.wrongModal.classList.remove("open");
     });
+    el.resetModal.addEventListener("click", (e) => {
+      if (e.target === el.resetModal) el.resetModal.classList.remove("open");
+    });
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         el.historyModal.classList.remove("open");
         el.wrongModal.classList.remove("open");
+        el.resetModal.classList.remove("open");
       }
     });
 
