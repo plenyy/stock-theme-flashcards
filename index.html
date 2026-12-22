@@ -165,8 +165,46 @@
     .controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .btn-known { border-color: rgba(16,185,129,0.5); color: #6ee7b7; }
     .btn-review { border-color: rgba(239,68,68,0.5); color: #fca5a5; }
+    .summary-wrap { position: relative; }
     .summary, .modal-backdrop {
       background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 20px;
+    }
+    .summary { position: relative; z-index: 2; }
+    .fireworks-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      overflow: hidden;
+    }
+    .spark {
+      position: absolute;
+      width: var(--size, 6px);
+      height: var(--size, 6px);
+      border-radius: 999px;
+      background: var(--color, #fde047);
+      box-shadow: 0 0 10px var(--color, #fde047);
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.3);
+      animation: sparkBurst var(--dur, 1200ms) cubic-bezier(0.16, 0.88, 0.32, 1) var(--delay, 0ms) forwards;
+    }
+    @keyframes sparkBurst {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.25);
+      }
+      18% {
+        opacity: 0.95;
+        transform: translate(calc(-50% + var(--dx) * 0.35), calc(-50% + var(--dy) * 0.35 - 10px)) scale(1.1);
+      }
+      75% {
+        opacity: 0.72;
+        transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy) + 14px)) scale(0.75);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--dx) * 1.12), calc(-50% + var(--dy) + 28px)) scale(0.2);
+      }
     }
     .summary-actions { display: flex; gap: 10px; margin-top: 16px; }
     .summary-actions button { flex: 1; padding: 12px; font-weight: 700; }
@@ -239,6 +277,7 @@
   </style>
 </head>
 <body>
+  <div class="fireworks-layer" id="fireworksLayer" aria-hidden="true"></div>
   <div class="app">
     <header>
       <div class="title-wrap">
@@ -288,14 +327,16 @@
       <button type="button" id="nextBtn">다음 →</button>
     </div>
 
-    <div class="summary hidden" id="summaryBox">
-      <h2 style="margin:0 0 8px;font-size:20px;" id="summaryTitle">퀴즈 #1 완료</h2>
-      <p style="margin:0;color:var(--muted);" id="summaryCounts"></p>
-      <div class="summary-actions">
-        <button type="button" id="endQuizBtn">퀴즈 종료</button>
-        <button type="button" id="restartQuizBtn" class="primary">새로운 퀴즈 시작</button>
+    <div class="summary-wrap" id="summaryWrap">
+      <div class="summary hidden" id="summaryBox">
+        <h2 style="margin:0 0 8px;font-size:20px;" id="summaryTitle">퀴즈 #1 완료</h2>
+        <p style="margin:0;color:var(--muted);" id="summaryCounts"></p>
+        <div class="summary-actions">
+          <button type="button" id="endQuizBtn">퀴즈 종료</button>
+          <button type="button" id="restartQuizBtn" class="primary">새로운 퀴즈 시작</button>
+        </div>
+        <p class="summary-hint">스페이스를 누르면 새로운 퀴즈가 시작됩니다</p>
       </div>
-      <p class="summary-hint">스페이스를 누르면 새로운 퀴즈가 시작됩니다</p>
     </div>
   </div>
 
@@ -389,6 +430,7 @@
     let combo = 0;
     let isFlipped = false;
     let isAnimating = false;
+    let lastCelebratedSessionId = null;
 
     const el = {
       sessionBadge: document.getElementById("sessionBadge"),
@@ -412,6 +454,7 @@
       restartQuizBtn: document.getElementById("restartQuizBtn"),
       controls: document.getElementById("controls"),
       stage: document.getElementById("stage"),
+      fireworksLayer: document.getElementById("fireworksLayer"),
       historyModal: document.getElementById("historyModal"),
       historyList: document.getElementById("historyList"),
       allModal: document.getElementById("allModal"),
@@ -469,16 +512,15 @@
         el.comboBadge.classList.add("hidden");
         return;
       }
-      // 2 -> 20 연속 노란색/골드 그라데이션 (글자색은 고정, 배경·테두리·광량 차등 확대)
       const t = Math.min(Math.max((combo - 2) / 18, 0), 1);
       const eased = Math.pow(t, 0.85);
 
-      const startLight = Math.round(36 + eased * 24); // 36% -> 60%
-      const endLight = Math.round(22 + eased * 26);   // 22% -> 48%
+      const startLight = Math.round(36 + eased * 24);
+      const endLight = Math.round(22 + eased * 26);
       const startAlpha = (0.14 + eased * 0.82).toFixed(2);
       const endAlpha = (0.04 + eased * 0.56).toFixed(2);
 
-      const borderLight = Math.round(52 + eased * 32); // 52% -> 84%
+      const borderLight = Math.round(52 + eased * 32);
       const borderAlpha = (0.45 + eased * 0.55).toFixed(2);
       const glowBlur = Math.round(4 + eased * 24);
       const glowAlpha = (0.18 + eased * 0.72).toFixed(2);
@@ -506,10 +548,8 @@
       const ratio = total > 0 ? Math.min(Math.max(known / total, 0), 1) : 0;
       let hue;
       if (ratio <= 0.5) {
-        // 0점(빨강 0) -> 50점(주황 32)
         hue = (ratio / 0.5) * 32;
       } else {
-        // 50점(주황 32) -> 100점(초록 128)
         hue = 32 + ((ratio - 0.5) / 0.5) * 96;
       }
       const bgStart = `hsla(${hue.toFixed(1)}, 78%, 24%, 0.72)`;
@@ -519,6 +559,40 @@
         background: `linear-gradient(135deg, ${bgStart}, ${bgEnd})`,
         borderColor: border
       };
+    }
+
+    function launchGentleFireworks() {
+      const rect = el.summaryBox.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const palette = ["#fde047", "#38bdf8", "#34d399", "#fb7185", "#fef08a"];
+      const bursts = [
+        { cx: rect.left + rect.width * 0.16, cy: rect.top + 10, delay: 0 },
+        { cx: rect.left + rect.width * 0.84, cy: rect.top + 14, delay: 220 },
+        { cx: rect.left + rect.width * 0.5, cy: rect.top - 8, delay: 440 }
+      ];
+
+      bursts.forEach(burst => {
+        const count = 14;
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.28;
+          const dist = 34 + Math.random() * 46;
+          const dx = Math.cos(angle) * dist;
+          const dy = Math.sin(angle) * dist;
+          const spark = document.createElement("span");
+          spark.className = "spark";
+          spark.style.left = `${burst.cx}px`;
+          spark.style.top = `${burst.cy}px`;
+          spark.style.setProperty("--dx", `${dx.toFixed(1)}px`);
+          spark.style.setProperty("--dy", `${dy.toFixed(1)}px`);
+          spark.style.setProperty("--size", `${(4 + Math.random() * 4).toFixed(1)}px`);
+          spark.style.setProperty("--color", palette[Math.floor(Math.random() * palette.length)]);
+          spark.style.setProperty("--dur", `${(950 + Math.random() * 450).toFixed(0)}ms`);
+          spark.style.setProperty("--delay", `${burst.delay + Math.random() * 90}ms`);
+          el.fireworksLayer.appendChild(spark);
+          spark.addEventListener("animationend", () => spark.remove(), { once: true });
+        }
+      });
     }
 
     function recordWrongCount(code) {
@@ -606,6 +680,7 @@
       autoRemoveEnabled = true;
       reviewItems = [];
       combo = 0;
+      lastCelebratedSessionId = null;
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(WRONG_COUNTS_KEY);
       localStorage.removeItem(RECOVER_COUNTS_KEY);
@@ -661,6 +736,10 @@
           el.summaryTitle.textContent = `퀴즈 #${session ? session.id : 1} 완료`;
           el.summaryCounts.textContent = `${score}점 (${known} / ${items.length})`;
           el.restartQuizBtn.textContent = "새로운 퀴즈 시작";
+          if (session && lastCelebratedSessionId !== session.id) {
+            lastCelebratedSessionId = session.id;
+            requestAnimationFrame(launchGentleFireworks);
+          }
         }
         return;
       }
@@ -836,7 +915,7 @@
     }, { passive: true });
 
     function openHistory() {
-      const sorted = [...sessions].sort((a, b) => a.id - b.id);
+      const sorted = [...sessions].sort((a, b) => b.id - a.id);
       el.historyList.innerHTML = sorted.length ? sorted.map(s => {
         const { known } = getCounts(s.items);
         const total = s.items.length || 0;
