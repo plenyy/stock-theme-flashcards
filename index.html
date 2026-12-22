@@ -38,10 +38,18 @@
     .header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .session-badge {
       background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.4);
-      font-weight: 700; font-size: 13px; padding: 3px 8px; border-radius: 999px;
+      font-weight: 700; font-size: 13px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    }
+    .session-badge:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.24);
     }
     .session-badge.review-mode {
       background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45);
+    }
+    .session-badge.review-mode:hover {
+      border-color: #f87171;
+      background: rgba(239, 68, 68, 0.24);
     }
     button {
       background: var(--panel); color: var(--text); border: 1px solid var(--line);
@@ -87,6 +95,46 @@
       position: relative; height: 320px; perspective: 1200px;
       touch-action: none; user-select: none;
     }
+    .combo-badge {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      z-index: 10;
+      pointer-events: none;
+      overflow: hidden;
+      transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+    }
+    .combo-badge::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -130%;
+      width: 75%;
+      height: 100%;
+      background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+      transform: skewX(-22deg);
+    }
+    .combo-badge.flash {
+      animation: comboPop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .combo-badge.flash::after {
+      animation: comboShimmer 0.55s ease;
+    }
+    @keyframes comboPop {
+      0% { transform: scale(0.88); filter: brightness(1.1); }
+      45% { transform: scale(1.12); filter: brightness(1.4); }
+      100% { transform: scale(1); filter: brightness(1); }
+    }
+    @keyframes comboShimmer {
+      0% { left: -130%; }
+      100% { left: 160%; }
+    }
+
     .card {
       width: 100%; height: 100%; position: relative; transform-style: preserve-3d;
       transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
@@ -140,7 +188,34 @@
     }
     .modal-note { margin: 0 0 6px; font-size: 12px; color: var(--muted); line-height: 1.5; }
     .modal-note.last { margin-bottom: 14px; }
-    .history-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .history-item {
+      border: 2px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .history-score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .history-score-label {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .history-open-btn {
+      background: rgba(11, 17, 32, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #f8fafc;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+    .history-open-btn:hover {
+      border-color: rgba(255, 255, 255, 0.65);
+    }
     .wrong-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .wrong-stats { text-align: right; line-height: 1.45; flex: 0 0 auto; }
     .wrong-count { color: #fca5a5; font-weight: 700; font-size: 13px; display: block; }
@@ -165,13 +240,12 @@
   <div class="app">
     <header>
       <div class="title-wrap">
-        <span class="session-badge" id="sessionBadge">#1</span>
+        <button type="button" class="session-badge" id="sessionBadge" title="회차 기록(점수판) 보기">#1</button>
       </div>
       <div class="header-actions">
         <button id="resetBtn" type="button" class="reset-btn">초기화</button>
         <button id="wrongListBtn" type="button" class="wrong-btn">모름 (0)</button>
         <button id="reviewModeBtn" type="button">복습</button>
-        <button id="openHistoryBtn" type="button">기록</button>
         <button id="openAllBtn" type="button">전체</button>
       </div>
     </header>
@@ -184,6 +258,7 @@
     <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
 
     <div class="stage" id="stage">
+      <div class="combo-badge hidden" id="comboBadge">COMBO 2</div>
       <div class="card" id="card">
         <div class="face front" id="frontFace">
           <div></div>
@@ -309,6 +384,7 @@
     let reviewItems = [];
     let currentSessionId = null;
     let index = 0;
+    let combo = 0;
     let isFlipped = false;
     let isAnimating = false;
 
@@ -320,6 +396,7 @@
       progressText: document.getElementById("progressText"),
       tallyText: document.getElementById("tallyText"),
       progressFill: document.getElementById("progressFill"),
+      comboBadge: document.getElementById("comboBadge"),
       card: document.getElementById("card"),
       frontFace: document.getElementById("frontFace"),
       backFace: document.getElementById("backFace"),
@@ -384,6 +461,62 @@
       el.wrongListBtn.textContent = `모름 (${wrongEntries.length})`;
       el.reviewModeBtn.classList.toggle("active", mode === "review");
     }
+
+    function updateComboBadge(triggerFlash = false) {
+      if (combo < 2) {
+        el.comboBadge.classList.add("hidden");
+        return;
+      }
+      // 2 -> 20 연속 노란색/골드 단일 톤 그라데이션 (진하고 밝아지는 방향)
+      const t = Math.min(Math.max((combo - 2) / 18, 0), 1);
+      const fillAlphaStart = (0.12 + t * 0.80).toFixed(2);
+      const fillAlphaEnd = (0.06 + t * 0.72).toFixed(2);
+      const borderLight = Math.round(58 + t * 18); // 58% -> 76%
+      const borderAlpha = (0.55 + t * 0.45).toFixed(2);
+      const glowBlur = Math.round(6 + t * 22);
+      const glowAlpha = (0.22 + t * 0.68).toFixed(2);
+      const outerBlur = Math.round(t * 36);
+      const outerAlpha = (t * 0.45).toFixed(2);
+
+      const bgStart = `hsla(46, 98%, ${Math.round(54 + t * 10)}%, ${fillAlphaStart})`;
+      const bgEnd = `hsla(42, 96%, ${Math.round(44 + t * 10)}%, ${fillAlphaEnd})`;
+      const textColor = t > 0.55 ? "#1f1600" : "#fef08a";
+
+      el.comboBadge.textContent = `COMBO ${combo}`;
+      el.comboBadge.style.background = `linear-gradient(90deg, ${bgStart}, ${bgEnd})`;
+      el.comboBadge.style.border = `1.5px solid hsla(48, 100%, ${borderLight}%, ${borderAlpha})`;
+      el.comboBadge.style.color = textColor;
+      el.comboBadge.style.boxShadow = outerBlur > 0
+        ? `0 0 ${glowBlur}px hsla(46, 100%, 56%, ${glowAlpha}), 0 0 ${outerBlur}px hsla(44, 100%, 52%, ${outerAlpha})`
+        : `0 0 ${glowBlur}px hsla(46, 100%, 56%, ${glowAlpha})`;
+      el.comboBadge.classList.remove("hidden");
+
+      if (triggerFlash) {
+        el.comboBadge.classList.remove("flash");
+        void el.comboBadge.offsetWidth;
+        el.comboBadge.classList.add("flash");
+      }
+    }
+
+    function getScoreStyle(known, total) {
+      const ratio = total > 0 ? Math.min(Math.max(known / total, 0), 1) : 0;
+      let hue;
+      if (ratio <= 0.5) {
+        // 0점(빨강 0) -> 50점(주황 32)
+        hue = (ratio / 0.5) * 32;
+      } else {
+        // 50점(주황 32) -> 100점(초록 128)
+        hue = 32 + ((ratio - 0.5) / 0.5) * 96;
+      }
+      const bgStart = `hsla(${hue.toFixed(1)}, 78%, 24%, 0.72)`;
+      const bgEnd = `hsla(${hue.toFixed(1)}, 72%, 15%, 0.90)`;
+      const border = `hsla(${hue.toFixed(1)}, 90%, 42%, 0.98)`;
+      return {
+        background: `linear-gradient(135deg, ${bgStart}, ${bgEnd})`,
+        borderColor: border
+      };
+    }
+
     function recordWrongCount(code) {
       wrongCounts[code] = (wrongCounts[code] || 0) + 1;
       saveWrongState();
@@ -441,6 +574,7 @@
       sessions.unshift(session);
       currentSessionId = session.id;
       index = 0;
+      combo = 0;
       isFlipped = false;
       saveSessions();
       render();
@@ -456,6 +590,7 @@
       mode = "review";
       reviewItems = pickRandomFromPool(pool, REVIEW_QUIZ_SIZE).map(s => ({ ...s, status: "review" }));
       index = 0;
+      combo = 0;
       isFlipped = false;
       render();
     }
@@ -466,6 +601,7 @@
       recoverCounts = {};
       autoRemoveEnabled = true;
       reviewItems = [];
+      combo = 0;
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(WRONG_COUNTS_KEY);
       localStorage.removeItem(RECOVER_COUNTS_KEY);
@@ -510,14 +646,16 @@
         el.stage.classList.add("hidden");
         el.controls.classList.add("hidden");
         el.summaryBox.classList.remove("hidden");
+        el.comboBadge.classList.add("hidden");
         if (mode === "review") {
           el.summaryTitle.textContent = "복습 완료!";
           el.summaryCounts.textContent = `남은 모름 목록: ${getWrongCodes().length}개 (회당 최대 ${REVIEW_QUIZ_SIZE}문항)`;
           el.restartQuizBtn.textContent = "새 퀴즈 시작";
         } else {
           if (session) { session.completed = true; saveSessions(); }
+          const score = items.length ? Math.round((known / items.length) * 100) : 0;
           el.summaryTitle.textContent = `퀴즈 #${session ? session.id : 1} 완료`;
-          el.summaryCounts.textContent = `알고 있음 ${known}개 · 모름(복습) ${review}개 (총 ${items.length}문항)`;
+          el.summaryCounts.textContent = `${score}점 (${known} / ${items.length})`;
           el.restartQuizBtn.textContent = "새로운 퀴즈 시작";
         }
         return;
@@ -526,6 +664,7 @@
       el.stage.classList.remove("hidden");
       el.controls.classList.remove("hidden");
       el.summaryBox.classList.add("hidden");
+      updateComboBadge(false);
 
       const item = items[index];
       el.stockName.textContent = item.name || "-";
@@ -560,8 +699,10 @@
       currentItem.status = status;
 
       if (status === "review") {
+        combo = 0;
         recordWrongCount(currentItem.code);
       } else if (status === "known") {
+        combo += 1;
         recordRecoverCount(currentItem.code);
       }
 
@@ -577,6 +718,9 @@
         index += 1;
         el.card.classList.add("enter-prep");
         render();
+        if (status === "known" && combo >= 2) {
+          updateComboBadge(true);
+        }
         requestAnimationFrame(() => {
           requestAnimationFrame(() => {
             el.card.classList.remove("enter-prep");
@@ -614,6 +758,8 @@
     el.reviewModeBtn.addEventListener("click", () => {
       startReviewMode();
     });
+
+    el.sessionBadge.addEventListener("click", openHistory);
 
     el.card.addEventListener("click", flipCard);
     document.getElementById("prevBtn").addEventListener("click", () => moveCard(-1));
@@ -686,19 +832,18 @@
     }, { passive: true });
 
     function openHistory() {
-      el.historyList.innerHTML = sessions.length ? sessions.map(s => {
-        const { known, review } = getCounts(s.items);
-        const reviewNames = s.items.filter(i => i.status === "review").map(i => i.name).join(", ") || "없음";
+      const sorted = [...sessions].sort((a, b) => a.id - b.id);
+      el.historyList.innerHTML = sorted.length ? sorted.map(s => {
+        const { known } = getCounts(s.items);
+        const total = s.items.length || 0;
+        const score = total ? Math.round((known / total) * 100) : 0;
+        const st = getScoreStyle(known, total);
         return `
-          <div class="history-item">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>#${s.id}</strong>
-              <button type="button" onclick="loadSession(${s.id})">열기</button>
+          <div class="history-item" style="background:${st.background};border-color:${st.borderColor};">
+            <div class="history-score-row">
+              <span class="history-score-label">#${s.id}회차 · ${score}점</span>
+              <button type="button" class="history-open-btn" onclick="loadSession(${s.id})">열기</button>
             </div>
-            <div style="font-size:13px;color:var(--muted);margin-top:6px;">
-              알고 있음 ${known} · 모름 ${review} · ${s.completed ? "완료" : "진행중"}
-            </div>
-            <div style="font-size:12px;color:#fca5a5;margin-top:6px;">복습 대상: ${reviewNames}</div>
           </div>
         `;
       }).join("") : `<div style="color:var(--muted);font-size:13px;">저장된 회차 기록이 없습니다.</div>`;
@@ -785,12 +930,12 @@
       mode = "quiz";
       currentSessionId = id;
       index = 0;
+      combo = 0;
       isFlipped = false;
       el.historyModal.classList.remove("open");
       render();
     };
 
-    document.getElementById("openHistoryBtn").addEventListener("click", openHistory);
     document.getElementById("closeHistoryBtn").addEventListener("click", () => el.historyModal.classList.remove("open"));
     document.getElementById("openAllBtn").addEventListener("click", openAllModal);
     document.getElementById("closeAllBtn").addEventListener("click", () => el.allModal.classList.remove("open"));
@@ -813,6 +958,7 @@
     localStorage.removeItem("krx_theme_flashcard_active_session_v1");
     mode = "quiz";
     index = 0;
+    combo = 0;
     isFlipped = false;
     startNewSession();
     window.addEventListener("pagehide", () => {
