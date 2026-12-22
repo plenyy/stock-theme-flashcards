@@ -43,7 +43,6 @@
     .session-badge.review-mode {
       background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45);
     }
-    .date-badge { font-size: 12px; color: var(--muted); }
     button {
       background: var(--panel); color: var(--text); border: 1px solid var(--line);
       border-radius: 10px; padding: 7px 11px; font-size: 13px; cursor: pointer;
@@ -146,6 +145,19 @@
     .wrong-stats { text-align: right; line-height: 1.45; flex: 0 0 auto; }
     .wrong-count { color: #fca5a5; font-weight: 700; font-size: 13px; display: block; }
     .recover-count { color: #6ee7b7; font-weight: 700; font-size: 12px; display: block; }
+    .sector-group { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: rgba(22, 32, 51, 0.55); }
+    .sector-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .sector-count { font-size: 12px; color: var(--accent); font-weight: 700; }
+    .sector-stocks { display: flex; flex-wrap: wrap; gap: 6px; }
+    .sector-chip {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .sector-chip span { color: var(--muted); font-size: 11px; margin-left: 3px; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -154,13 +166,13 @@
     <header>
       <div class="title-wrap">
         <span class="session-badge" id="sessionBadge">#1</span>
-        <span class="date-badge" id="asOfBadge">기준일</span>
       </div>
       <div class="header-actions">
         <button id="resetBtn" type="button" class="reset-btn">초기화</button>
         <button id="wrongListBtn" type="button" class="wrong-btn">모름 (0)</button>
         <button id="reviewModeBtn" type="button">복습</button>
         <button id="openHistoryBtn" type="button">기록</button>
+        <button id="openAllBtn" type="button">전체</button>
       </div>
     </header>
 
@@ -217,6 +229,16 @@
         <button type="button" id="closeHistoryBtn">닫기</button>
       </div>
       <div id="historyList"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="allModal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong id="allModalTitle">전체 섹터별 종목</strong>
+        <button type="button" id="closeAllBtn">닫기</button>
+      </div>
+      <div id="allSectorList"></div>
     </div>
   </div>
 
@@ -292,7 +314,6 @@
 
     const el = {
       sessionBadge: document.getElementById("sessionBadge"),
-      asOfBadge: document.getElementById("asOfBadge"),
       resetBtn: document.getElementById("resetBtn"),
       wrongListBtn: document.getElementById("wrongListBtn"),
       reviewModeBtn: document.getElementById("reviewModeBtn"),
@@ -314,6 +335,9 @@
       stage: document.getElementById("stage"),
       historyModal: document.getElementById("historyModal"),
       historyList: document.getElementById("historyList"),
+      allModal: document.getElementById("allModal"),
+      allModalTitle: document.getElementById("allModalTitle"),
+      allSectorList: document.getElementById("allSectorList"),
       wrongModal: document.getElementById("wrongModal"),
       wrongList: document.getElementById("wrongList"),
       autoRemoveCheck: document.getElementById("autoRemoveCheck"),
@@ -459,7 +483,6 @@
     }
 
     function render() {
-      el.asOfBadge.textContent = `${dataset.meta.as_of_date} 기준`;
       updateHeaderButtons();
 
       const items = getActiveItems();
@@ -612,6 +635,7 @@
       }
       if (
         el.historyModal.classList.contains("open") ||
+        el.allModal.classList.contains("open") ||
         el.wrongModal.classList.contains("open") ||
         el.resetModal.classList.contains("open")
       ) {
@@ -619,6 +643,7 @@
           if (el.wrongModal.classList.contains("open")) requestCloseWrongModal();
           else {
             el.historyModal.classList.remove("open");
+            el.allModal.classList.remove("open");
             el.resetModal.classList.remove("open");
           }
         }
@@ -678,6 +703,28 @@
         `;
       }).join("") : `<div style="color:var(--muted);font-size:13px;">저장된 회차 기록이 없습니다.</div>`;
       el.historyModal.classList.add("open");
+    }
+
+    function openAllModal() {
+      const groups = new Map();
+      dataset.stocks.forEach(stock => {
+        const sector = (stock.themes && stock.themes[0]) || "기타";
+        if (!groups.has(sector)) groups.set(sector, []);
+        groups.get(sector).push(stock);
+      });
+      el.allModalTitle.textContent = `전체 (${dataset.stocks.length}종목 · ${groups.size}섹터)`;
+      el.allSectorList.innerHTML = Array.from(groups.entries()).map(([sector, stocks]) => `
+        <div class="sector-group">
+          <div class="sector-head">
+            <strong>${sector}</strong>
+            <span class="sector-count">${stocks.length}</span>
+          </div>
+          <div class="sector-stocks">
+            ${stocks.map(s => `<div class="sector-chip">${s.name}<span>${s.code}</span></div>`).join("")}
+          </div>
+        </div>
+      `).join("");
+      el.allModal.classList.add("open");
     }
 
     function requestCloseWrongModal() {
@@ -745,11 +792,16 @@
 
     document.getElementById("openHistoryBtn").addEventListener("click", openHistory);
     document.getElementById("closeHistoryBtn").addEventListener("click", () => el.historyModal.classList.remove("open"));
+    document.getElementById("openAllBtn").addEventListener("click", openAllModal);
+    document.getElementById("closeAllBtn").addEventListener("click", () => el.allModal.classList.remove("open"));
     el.wrongListBtn.addEventListener("click", openWrongModal);
     document.getElementById("closeWrongBtn").addEventListener("click", requestCloseWrongModal);
 
     el.historyModal.addEventListener("click", (e) => {
       if (e.target === el.historyModal) el.historyModal.classList.remove("open");
+    });
+    el.allModal.addEventListener("click", (e) => {
+      if (e.target === el.allModal) el.allModal.classList.remove("open");
     });
     el.wrongModal.addEventListener("click", (e) => {
       if (e.target === el.wrongModal) requestCloseWrongModal();
