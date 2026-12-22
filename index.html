@@ -34,7 +34,7 @@
       background: rgba(17, 24, 39, 0.85); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px;
     }
     .title-wrap { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .header-actions { display: flex; gap: 6px; }
+    .header-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .session-badge {
       background: rgba(56, 189, 248, 0.16); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.4);
       font-weight: 700; font-size: 13px; padding: 3px 8px; border-radius: 999px;
@@ -48,14 +48,17 @@
       border-radius: 10px; padding: 7px 11px; font-size: 13px; cursor: pointer;
     }
     button:hover { border-color: var(--accent); }
-    button.review-tab {
-      border-color: rgba(239, 68, 68, 0.45); color: #fca5a5;
+    button.wrong-btn {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+      font-weight: 600;
     }
-    button.review-tab.active {
-      background: var(--bad); color: #fff; border-color: var(--bad); font-weight: 700;
+    button.wrong-btn.active {
+      background: var(--bad);
+      color: #fff;
+      border-color: var(--bad);
     }
-    .filters { display: flex; gap: 6px; flex-wrap: wrap; }
-    .filters button.active { background: var(--accent); color: #061220; border-color: var(--accent); font-weight: 700; }
     .status-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); padding: 0 4px; }
     .progress-track {
       width: 100%;
@@ -96,7 +99,6 @@
     .face.back { transform: rotateY(180deg); }
     .face.state-known { border-color: var(--ok); box-shadow: 0 0 0 2px rgba(16,185,129,0.25); }
     .face.state-review { border-color: var(--bad); box-shadow: 0 0 0 2px rgba(239,68,68,0.25); }
-    .meta-line { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
     .stock-name { text-align: center; font-size: 32px; font-weight: 800; letter-spacing: -0.5px; }
     .stock-code { text-align: center; font-size: 13px; color: var(--muted); margin-top: 6px; }
     .hint { text-align: center; font-size: 12px; color: var(--muted); }
@@ -119,6 +121,7 @@
     .modal-backdrop.open { display: flex; }
     .modal { width: 100%; max-width: 460px; max-height: 80dvh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; }
     .history-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+    .wrong-count { color: #fca5a5; font-weight: 700; font-size: 13px; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -130,7 +133,8 @@
         <span class="date-badge" id="asOfBadge">기준일</span>
       </div>
       <div class="header-actions">
-        <button id="reviewModeBtn" type="button" class="review-tab">복습하기 (0)</button>
+        <button id="wrongListBtn" type="button" class="wrong-btn">모름 (0)</button>
+        <button id="reviewModeBtn" type="button">복습</button>
         <button id="openHistoryBtn" type="button">기록</button>
       </div>
     </header>
@@ -145,6 +149,7 @@
     <div class="stage" id="stage">
       <div class="card" id="card">
         <div class="face front" id="frontFace">
+          <div></div>
           <div>
             <div class="stock-name" id="stockName">-</div>
             <div class="stock-code" id="stockCode">-</div>
@@ -152,7 +157,7 @@
           <div class="hint">터치/Space 뒤집기 · ↑/위 스와이프 알고 있음 · ↓/아래 스와이프 모름</div>
         </div>
         <div class="face back" id="backFace">
-          <div class="meta-line"><span id="backStatus">미분류</span></div>
+          <div></div>
           <div>
             <div class="tags" id="themeTags"></div>
             <div class="note" id="stockNote"></div>
@@ -189,6 +194,16 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="wrongModal">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <strong>누적 모름 목록</strong>
+        <button type="button" id="closeWrongBtn">닫기</button>
+      </div>
+      <div id="wrongList"></div>
+    </div>
+  </div>
+
   <script src="./stocks_209.js"></script>
   <script>
     const dataset = {
@@ -200,14 +215,15 @@
       stocks: typeof STOCKS !== "undefined" ? STOCKS : []
     };
 
-    const STORAGE_KEY = "krx_theme_flashcard_sessions_v2";
-    const REVIEW_KEY = "krx_theme_review_pool_v2";
+    const STORAGE_KEY = "krx_theme_flashcard_sessions_v3";
+    const REVIEW_KEY = "krx_theme_review_pool_v3";
+    const WRONG_COUNTS_KEY = "krx_theme_wrong_counts_v3";
     const QUIZ_SIZE = 20;
 
-    let currentTier = "ALL";
     let mode = "quiz"; // "quiz" | "review"
     let sessions = loadJSON(STORAGE_KEY, []);
     let reviewCodes = loadJSON(REVIEW_KEY, []);
+    let wrongCounts = loadJSON(WRONG_COUNTS_KEY, {});
     let reviewItems = [];
     let currentSessionId = null;
     let index = 0;
@@ -217,8 +233,8 @@
     const el = {
       sessionBadge: document.getElementById("sessionBadge"),
       asOfBadge: document.getElementById("asOfBadge"),
+      wrongListBtn: document.getElementById("wrongListBtn"),
       reviewModeBtn: document.getElementById("reviewModeBtn"),
-      tierFilters: document.getElementById("tierFilters"),
       progressText: document.getElementById("progressText"),
       tallyText: document.getElementById("tallyText"),
       progressFill: document.getElementById("progressFill"),
@@ -227,7 +243,6 @@
       backFace: document.getElementById("backFace"),
       stockName: document.getElementById("stockName"),
       stockCode: document.getElementById("stockCode"),
-      backStatus: document.getElementById("backStatus"),
       themeTags: document.getElementById("themeTags"),
       stockNote: document.getElementById("stockNote"),
       summaryBox: document.getElementById("summaryBox"),
@@ -237,7 +252,9 @@
       controls: document.getElementById("controls"),
       stage: document.getElementById("stage"),
       historyModal: document.getElementById("historyModal"),
-      historyList: document.getElementById("historyList")
+      historyList: document.getElementById("historyList"),
+      wrongModal: document.getElementById("wrongModal"),
+      wrongList: document.getElementById("wrongList")
     };
 
     function loadJSON(key, fallback) {
@@ -247,10 +264,29 @@
     function saveSessions() { localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions)); }
     function saveReviewPool() {
       localStorage.setItem(REVIEW_KEY, JSON.stringify(reviewCodes));
-      updateReviewButton();
+      updateHeaderButtons();
     }
-    function updateReviewButton() {
-      el.reviewModeBtn.textContent = `복습하기 (${reviewCodes.length})`;
+    function saveWrongCounts() {
+      localStorage.setItem(WRONG_COUNTS_KEY, JSON.stringify(wrongCounts));
+      updateHeaderButtons();
+    }
+    function getWrongEntries() {
+      return Object.entries(wrongCounts)
+        .filter(([, count]) => count > 0)
+        .map(([code, count]) => {
+          const stock = dataset.stocks.find(s => s.code === code);
+          return {
+            code,
+            name: stock ? stock.name : code,
+            themes: stock ? (stock.themes || []) : [],
+            count
+          };
+        })
+        .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "ko"));
+    }
+    function updateHeaderButtons() {
+      const wrongEntries = getWrongEntries();
+      el.wrongListBtn.textContent = `모름 (${wrongEntries.length})`;
       el.reviewModeBtn.classList.toggle("active", mode === "review");
     }
     function addToReviewPool(code) {
@@ -263,16 +299,17 @@
       reviewCodes = reviewCodes.filter(c => c !== code);
       saveReviewPool();
     }
+    function recordWrongCount(code) {
+      wrongCounts[code] = (wrongCounts[code] || 0) + 1;
+      saveWrongCounts();
+    }
     function getSession() { return sessions.find(s => s.id === currentSessionId); }
     function getActiveItems() {
       return mode === "review" ? reviewItems : (getSession()?.items || []);
     }
 
-    function pickRandomStocks(tier) {
-      const pool = (!tier || tier === "ALL")
-        ? dataset.stocks
-        : dataset.stocks.filter(s => s.tier === tier);
-      const copy = [...pool];
+    function pickRandomStocks() {
+      const copy = [...dataset.stocks];
       for (let i = copy.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [copy[i], copy[j]] = [copy[j], copy[i]];
@@ -288,12 +325,12 @@
       }
     }
 
-    function startNewSession(tier = currentTier) {
+    function startNewSession() {
       cleanupIncompleteSessions();
       mode = "quiz";
       const nextNum = sessions.length ? Math.max(...sessions.map(s => s.id)) + 1 : 1;
-      const items = pickRandomStocks(tier).map(stock => ({ ...stock, status: null }));
-      const session = { id: nextNum, tier, createdAt: new Date().toISOString(), completed: false, items };
+      const items = pickRandomStocks().map(stock => ({ ...stock, status: null }));
+      const session = { id: nextNum, createdAt: new Date().toISOString(), completed: false, items };
       sessions.unshift(session);
       currentSessionId = session.id;
       index = 0;
@@ -324,7 +361,7 @@
 
     function render() {
       el.asOfBadge.textContent = `${dataset.meta.as_of_date} 기준`;
-      updateReviewButton();
+      updateHeaderButtons();
 
       const items = getActiveItems();
       const session = getSession();
@@ -332,11 +369,9 @@
       if (mode === "review") {
         el.sessionBadge.textContent = "복습 모드";
         el.sessionBadge.classList.add("review-mode");
-        if (el.tierFilters) el.tierFilters.classList.add("hidden");
       } else {
         el.sessionBadge.textContent = session ? `#${session.id}` : "#1";
         el.sessionBadge.classList.remove("review-mode");
-        if (el.tierFilters) el.tierFilters.classList.remove("hidden");
       }
 
       const { known, review } = getCounts(items);
@@ -381,13 +416,9 @@
       if (item.status === "known") {
         el.frontFace.classList.add("state-known");
         el.backFace.classList.add("state-known");
-        if (el.backStatus) el.backStatus.textContent = "알고 있음";
       } else if (item.status === "review") {
         el.frontFace.classList.add("state-review");
         el.backFace.classList.add("state-review");
-        if (el.backStatus) el.backStatus.textContent = "모름 (복습)";
-      } else {
-        if (el.backStatus) el.backStatus.textContent = "미분류";
       }
       el.card.classList.toggle("flipped", isFlipped);
     }
@@ -406,8 +437,12 @@
       const currentItem = items[index];
       currentItem.status = status;
 
-      if (status === "review") addToReviewPool(currentItem.code);
-      else if (mode === "review" && status === "known") removeFromReviewPool(currentItem.code);
+      if (status === "review") {
+        addToReviewPool(currentItem.code);
+        recordWrongCount(currentItem.code);
+      } else if (mode === "review" && status === "known") {
+        removeFromReviewPool(currentItem.code);
+      }
 
       if (mode === "quiz") saveSessions();
 
@@ -455,24 +490,8 @@
       }, 260);
     }
 
-    document.querySelectorAll("#tierFilters button").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll("#tierFilters button").forEach(b => b.classList.remove("active"));
-        btn.classList.add("active");
-        currentTier = btn.dataset.tier;
-        startNewSession(currentTier);
-      });
-    });
-
     el.reviewModeBtn.addEventListener("click", () => {
-      if (mode === "review") {
-        mode = "quiz";
-        index = 0;
-        isFlipped = false;
-        render();
-      } else {
-        startReviewMode();
-      }
+      startReviewMode();
     });
 
     el.card.addEventListener("click", flipCard);
@@ -481,11 +500,11 @@
     document.getElementById("knownBtn").addEventListener("click", () => gradeAndAdvance("known", "up"));
     document.getElementById("reviewBtn").addEventListener("click", () => gradeAndAdvance("review", "down"));
 
-    document.getElementById("restartQuizBtn").addEventListener("click", () => startNewSession(currentTier));
+    document.getElementById("restartQuizBtn").addEventListener("click", () => startNewSession());
     document.getElementById("endQuizBtn").addEventListener("click", openHistory);
 
     document.addEventListener("keydown", (e) => {
-      if (el.historyModal.classList.contains("open")) return;
+      if (el.historyModal.classList.contains("open") || el.wrongModal.classList.contains("open")) return;
       if (e.code === "Space" || e.key === "Enter") { e.preventDefault(); flipCard(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); gradeAndAdvance("known", "up"); }
       else if (e.key === "ArrowDown") { e.preventDefault(); gradeAndAdvance("review", "down"); }
@@ -515,13 +534,13 @@
     }, { passive: true });
 
     function openHistory() {
-      el.historyList.innerHTML = sessions.map(s => {
+      el.historyList.innerHTML = sessions.length ? sessions.map(s => {
         const { known, review } = getCounts(s.items);
         const reviewNames = s.items.filter(i => i.status === "review").map(i => i.name).join(", ") || "없음";
         return `
           <div class="history-item">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong>#${s.id} (${s.tier})</strong>
+              <strong>#${s.id}</strong>
               <button type="button" onclick="loadSession(${s.id})">열기</button>
             </div>
             <div style="font-size:13px;color:var(--muted);margin-top:6px;">
@@ -530,8 +549,24 @@
             <div style="font-size:12px;color:#fca5a5;margin-top:6px;">복습 대상: ${reviewNames}</div>
           </div>
         `;
-      }).join("");
+      }).join("") : `<div style="color:var(--muted);font-size:13px;">저장된 회차 기록이 없습니다.</div>`;
       el.historyModal.classList.add("open");
+    }
+
+    function openWrongModal() {
+      const entries = getWrongEntries();
+      el.wrongList.innerHTML = entries.length ? entries.map(item => `
+        <div class="history-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${item.name} <span style="color:var(--muted);font-weight:400;">(${item.code})</span></strong>
+            <span class="wrong-count">틀린 횟수 : ${item.count}</span>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:6px;">
+            ${item.themes.join(", ") || "테마 없음"}
+          </div>
+        </div>
+      `).join("") : `<div style="color:var(--muted);font-size:13px;">아직 틀린 종목이 없습니다.</div>`;
+      el.wrongModal.classList.add("open");
     }
 
     window.loadSession = function(id) {
@@ -545,28 +580,28 @@
 
     document.getElementById("openHistoryBtn").addEventListener("click", openHistory);
     document.getElementById("closeHistoryBtn").addEventListener("click", () => el.historyModal.classList.remove("open"));
+    el.wrongListBtn.addEventListener("click", openWrongModal);
+    document.getElementById("closeWrongBtn").addEventListener("click", () => el.wrongModal.classList.remove("open"));
 
     el.historyModal.addEventListener("click", (e) => {
-      if (e.target === el.historyModal) {
-        el.historyModal.classList.remove("open");
-      }
+      if (e.target === el.historyModal) el.historyModal.classList.remove("open");
+    });
+    el.wrongModal.addEventListener("click", (e) => {
+      if (e.target === el.wrongModal) el.wrongModal.classList.remove("open");
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && el.historyModal.classList.contains("open")) {
+      if (e.key === "Escape") {
         el.historyModal.classList.remove("open");
+        el.wrongModal.classList.remove("open");
       }
     });
 
     localStorage.removeItem("krx_theme_flashcard_active_session_v1");
     mode = "quiz";
-    currentTier = "ALL";
     index = 0;
     isFlipped = false;
-    document.querySelectorAll("#tierFilters button").forEach(b => {
-      b.classList.toggle("active", b.dataset.tier === "ALL");
-    });
-    startNewSession("ALL");
+    startNewSession();
     window.addEventListener("pagehide", () => {
       const current = getSession();
       if (current && !current.completed) {
