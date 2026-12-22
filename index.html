@@ -104,10 +104,12 @@
       font-size: 12px;
       font-weight: 900;
       letter-spacing: 0.4px;
+      color: #fef9c3;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
       z-index: 10;
       pointer-events: none;
       overflow: hidden;
-      transition: background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+      transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
     .combo-badge::after {
       content: "";
@@ -467,28 +469,30 @@
         el.comboBadge.classList.add("hidden");
         return;
       }
-      // 2 -> 20 연속 노란색/골드 단일 톤 그라데이션 (진하고 밝아지는 방향)
+      // 2 -> 20 연속 노란색/골드 그라데이션 (글자색은 고정, 배경·테두리·광량 차등 확대)
       const t = Math.min(Math.max((combo - 2) / 18, 0), 1);
-      const fillAlphaStart = (0.12 + t * 0.80).toFixed(2);
-      const fillAlphaEnd = (0.06 + t * 0.72).toFixed(2);
-      const borderLight = Math.round(58 + t * 18); // 58% -> 76%
-      const borderAlpha = (0.55 + t * 0.45).toFixed(2);
-      const glowBlur = Math.round(6 + t * 22);
-      const glowAlpha = (0.22 + t * 0.68).toFixed(2);
-      const outerBlur = Math.round(t * 36);
-      const outerAlpha = (t * 0.45).toFixed(2);
+      const eased = Math.pow(t, 0.85);
 
-      const bgStart = `hsla(46, 98%, ${Math.round(54 + t * 10)}%, ${fillAlphaStart})`;
-      const bgEnd = `hsla(42, 96%, ${Math.round(44 + t * 10)}%, ${fillAlphaEnd})`;
-      const textColor = t > 0.55 ? "#1f1600" : "#fef08a";
+      const startLight = Math.round(36 + eased * 24); // 36% -> 60%
+      const endLight = Math.round(22 + eased * 26);   // 22% -> 48%
+      const startAlpha = (0.14 + eased * 0.82).toFixed(2);
+      const endAlpha = (0.04 + eased * 0.56).toFixed(2);
+
+      const borderLight = Math.round(52 + eased * 32); // 52% -> 84%
+      const borderAlpha = (0.45 + eased * 0.55).toFixed(2);
+      const glowBlur = Math.round(4 + eased * 24);
+      const glowAlpha = (0.18 + eased * 0.72).toFixed(2);
+      const outerBlur = Math.round(eased * 38);
+      const outerAlpha = (eased * 0.52).toFixed(2);
 
       el.comboBadge.textContent = `COMBO ${combo}`;
-      el.comboBadge.style.background = `linear-gradient(90deg, ${bgStart}, ${bgEnd})`;
-      el.comboBadge.style.border = `1.5px solid hsla(48, 100%, ${borderLight}%, ${borderAlpha})`;
-      el.comboBadge.style.color = textColor;
+      el.comboBadge.style.background =
+        `linear-gradient(90deg, hsla(48, 100%, ${startLight}%, ${startAlpha}), hsla(38, 100%, ${endLight}%, ${endAlpha}))`;
+      el.comboBadge.style.border = `1.5px solid hsla(50, 100%, ${borderLight}%, ${borderAlpha})`;
+      el.comboBadge.style.color = "#fef9c3";
       el.comboBadge.style.boxShadow = outerBlur > 0
-        ? `0 0 ${glowBlur}px hsla(46, 100%, 56%, ${glowAlpha}), 0 0 ${outerBlur}px hsla(44, 100%, 52%, ${outerAlpha})`
-        : `0 0 ${glowBlur}px hsla(46, 100%, 56%, ${glowAlpha})`;
+        ? `0 0 ${glowBlur}px hsla(48, 100%, 56%, ${glowAlpha}), 0 0 ${outerBlur}px hsla(42, 100%, 50%, ${outerAlpha})`
+        : `0 0 ${glowBlur}px hsla(48, 100%, 56%, ${glowAlpha})`;
       el.comboBadge.classList.remove("hidden");
 
       if (triggerFlash) {
