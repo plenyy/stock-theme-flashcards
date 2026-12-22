@@ -113,6 +113,7 @@
     }
     .summary-actions { display: flex; gap: 10px; margin-top: 16px; }
     .summary-actions button { flex: 1; padding: 12px; font-weight: 700; }
+    .summary-hint { margin: 12px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
     .primary { background: var(--accent); color: #061220; border-color: var(--accent); }
     .modal-backdrop {
       position: fixed; inset: 0; border-radius: 0; background: rgba(2, 6, 23, 0.78);
@@ -181,6 +182,7 @@
         <button type="button" id="endQuizBtn">퀴즈 종료</button>
         <button type="button" id="restartQuizBtn" class="primary">새로운 퀴즈 시작</button>
       </div>
+      <p class="summary-hint">스페이스를 누르면 새로운 퀴즈가 시작됩니다</p>
     </div>
   </div>
 
@@ -467,7 +469,7 @@
 
     function moveCard(delta) {
       const items = getActiveItems();
-      if (isAnimating) return;
+      if (isAnimating || !items.length || index >= items.length) return;
       const next = index + delta;
       if (next < 0 || next >= items.length) return;
 
@@ -505,6 +507,14 @@
 
     document.addEventListener("keydown", (e) => {
       if (el.historyModal.classList.contains("open") || el.wrongModal.classList.contains("open")) return;
+      const isFinished = !el.summaryBox.classList.contains("hidden");
+      if (isFinished) {
+        if (e.code === "Space") {
+          e.preventDefault();
+          startNewSession();
+        }
+        return;
+      }
       if (e.code === "Space" || e.key === "Enter") { e.preventDefault(); flipCard(); }
       else if (e.key === "ArrowUp") { e.preventDefault(); gradeAndAdvance("known", "up"); }
       else if (e.key === "ArrowDown") { e.preventDefault(); gradeAndAdvance("review", "down"); }
