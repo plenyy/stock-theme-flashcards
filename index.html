@@ -45,11 +45,11 @@
       background: rgba(56, 189, 248, 0.24);
     }
     .session-badge.review-mode {
-      background: rgba(239, 68, 68, 0.16); color: #fca5a5; border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(56, 189, 248, 0.16); color: var(--accent); border-color: rgba(56, 189, 248, 0.4);
     }
     .session-badge.review-mode:hover {
-      border-color: #f87171;
-      background: rgba(239, 68, 68, 0.24);
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.24);
     }
     button {
       background: var(--panel); color: var(--text); border: 1px solid var(--line);
@@ -356,7 +356,7 @@
           <button type="button" id="endQuizBtn">퀴즈 종료</button>
           <button type="button" id="restartQuizBtn" class="primary">새로운 퀴즈 시작</button>
         </div>
-        <p class="summary-hint">스페이스를 누르면 새로운 퀴즈가 시작됩니다</p>
+        <p class="summary-hint" id="summaryHint">스페이스를 누르면 새로운 퀴즈가 시작됩니다</p>
       </div>
     </div>
   </div>
@@ -473,6 +473,8 @@
       summaryBox: document.getElementById("summaryBox"),
       summaryTitle: document.getElementById("summaryTitle"),
       summaryCounts: document.getElementById("summaryCounts"),
+      summaryHint: document.getElementById("summaryHint"),
+      endQuizBtn: document.getElementById("endQuizBtn"),
       restartQuizBtn: document.getElementById("restartQuizBtn"),
       controls: document.getElementById("controls"),
       stage: document.getElementById("stage"),
@@ -526,7 +528,8 @@
     function updateHeaderButtons() {
       const wrongEntries = getWrongEntries();
       el.wrongListBtn.textContent = `모름 (${wrongEntries.length})`;
-      el.reviewModeBtn.classList.toggle("active", mode === "review");
+      el.reviewModeBtn.textContent = mode === "review" ? "퀴즈" : "복습";
+      el.reviewModeBtn.classList.toggle("active", false);
       el.reviewModeBtn.title = mode === "review" ? "일반 퀴즈로 돌아가기" : "모름 목록 복습 시작";
     }
 
@@ -765,13 +768,17 @@
         if (mode === "review") {
           el.summaryTitle.textContent = "복습 완료!";
           el.summaryCounts.textContent = `남은 모름 목록: ${getWrongCodes().length}개 (회당 최대 ${REVIEW_QUIZ_SIZE}문항)`;
-          el.restartQuizBtn.textContent = "새 퀴즈 시작";
+          el.endQuizBtn.classList.add("hidden");
+          el.restartQuizBtn.textContent = "복습 이어가기";
+          el.summaryHint.textContent = "스페이스를 누르면 복습이 이어집니다";
         } else {
           if (session) { session.completed = true; saveSessions(); }
           const score = items.length ? Math.round((known / items.length) * 100) : 0;
           el.summaryTitle.textContent = `퀴즈 #${session ? session.id : 1} 완료`;
           el.summaryCounts.textContent = `${score}점 (${known} / ${items.length})`;
+          el.endQuizBtn.classList.remove("hidden");
           el.restartQuizBtn.textContent = "새로운 퀴즈 시작";
+          el.summaryHint.textContent = "스페이스를 누르면 새로운 퀴즈가 시작됩니다";
           if (session && lastCelebratedSessionId !== session.id) {
             lastCelebratedSessionId = session.id;
             requestAnimationFrame(launchGentleFireworks);
@@ -888,7 +895,10 @@
     document.getElementById("knownBtn").addEventListener("click", () => gradeAndAdvance("known", "up"));
     document.getElementById("reviewBtn").addEventListener("click", () => gradeAndAdvance("review", "down"));
 
-    document.getElementById("restartQuizBtn").addEventListener("click", () => startNewSession());
+    document.getElementById("restartQuizBtn").addEventListener("click", () => {
+      if (mode === "review") startReviewMode();
+      else startNewSession();
+    });
     document.getElementById("endQuizBtn").addEventListener("click", openHistory);
 
     el.resetBtn.addEventListener("click", () => el.resetModal.classList.add("open"));
@@ -920,7 +930,8 @@
       if (isFinished) {
         if (e.code === "Space") {
           e.preventDefault();
-          startNewSession();
+          if (mode === "review") startReviewMode();
+          else startNewSession();
         }
         return;
       }
