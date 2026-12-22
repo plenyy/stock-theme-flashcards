@@ -448,6 +448,7 @@
     let reviewItems = [];
     let currentSessionId = null;
     let index = 0;
+    let reviewAnsweredCount = 0;
     let combo = 0;
     let isFlipped = false;
     let isAnimating = false;
@@ -674,6 +675,7 @@
       sessions.unshift(session);
       currentSessionId = session.id;
       index = 0;
+      reviewAnsweredCount = 0;
       combo = 0;
       isFlipped = false;
       saveSessions();
@@ -688,8 +690,9 @@
       }
       const pool = dataset.stocks.filter(s => wrongCodes.includes(s.code));
       mode = "review";
-      reviewItems = pickRandomFromPool(pool, REVIEW_QUIZ_SIZE).map(s => ({ ...s, status: "review" }));
+      reviewItems = pickRandomFromPool(pool, REVIEW_QUIZ_SIZE).map(s => ({ ...s, status: "review", reviewed: false }));
       index = 0;
+      reviewAnsweredCount = 0;
       combo = 0;
       isFlipped = false;
       render();
@@ -710,6 +713,7 @@
       autoRemoveEnabled = true;
       reviewItems = [];
       combo = 0;
+      reviewAnsweredCount = 0;
       lastCelebratedSessionId = null;
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(WRONG_COUNTS_KEY);
@@ -746,7 +750,9 @@
       el.tallyText.textContent = mode === "review"
         ? `남은 모름 ${getWrongCodes().length}개`
         : `알고 있음 ${known} · 모름 ${review}`;
-      const doneCount = items.filter(i => i.status !== null).length;
+      const doneCount = mode === "review"
+        ? reviewAnsweredCount
+        : items.filter(i => i.status !== null).length;
       const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
       el.progressFill.style.width = `${pct}%`;
 
@@ -810,6 +816,10 @@
 
       const currentItem = items[index];
       currentItem.status = status;
+      if (mode === "review" && !currentItem.reviewed) {
+        currentItem.reviewed = true;
+        reviewAnsweredCount += 1;
+      }
 
       if (status === "review") {
         combo = 0;
@@ -1069,6 +1079,7 @@
     localStorage.removeItem("krx_theme_flashcard_active_session_v1");
     mode = "quiz";
     index = 0;
+    reviewAnsweredCount = 0;
     combo = 0;
     isFlipped = false;
     startNewSession();
