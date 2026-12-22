@@ -135,11 +135,6 @@
       </div>
     </header>
 
-    <div class="filters" id="tierFilters">
-      <button type="button" data-tier="ALL" class="active">전체</button>
-      <button type="button" data-tier="1조↑">1조↑</button>
-      <button type="button" data-tier="1,000억~1조">1,000억~1조</button>
-    </div>
 
     <div class="status-row">
       <span id="progressText">0 / 0</span>
@@ -149,20 +144,16 @@
     <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
 
 
-
-
     <div class="stage" id="stage">
       <div class="card" id="card">
         <div class="face front" id="frontFace">
-          <div class="meta-line"><span id="frontMarket">KOSPI</span><span id="frontTier">1조↑</span></div>
-          <div>
+                    <div>
             <div class="stock-name" id="stockName">-</div>
             <div class="stock-code" id="stockCode">-</div>
           </div>
           <div class="hint">터치/Space 뒤집기 · ↑/위 스와이프 알고 있음 · ↓/아래 스와이프 모름</div>
         </div>
         <div class="face back" id="backFace">
-          <div class="meta-line"><span id="backStatus">미분류</span><span id="backTier">1조↑</span></div>
           <div>
             <div class="tags" id="themeTags"></div>
             <div class="note" id="stockNote"></div>
@@ -198,7 +189,7 @@
       <div id="historyList"></div>
     </div>
   </div>
-  
+
 <script src="./stocks_209.js"></script>
   <script>
     const dataset = {
@@ -209,31 +200,6 @@
       },
       // 추후 실제 정리하신 종목 리스트로 이 배열만 교체하면 됩니다.
       stocks: typeof STOCKS !== "undefined" ? STOCKS : []
-        { code: "005930", name: "삼성전자", market: "KOSPI", tier: "1조↑", themes: ["반도체", "HBM", "AI메모리"], note: "국내 대표 종합 반도체" },
-        { code: "000660", name: "SK하이닉스", market: "KOSPI", tier: "1조↑", themes: ["HBM", "AI반도체", "D램"], note: "AI 서버용 고대역폭 메모리 주력" },
-        { code: "247540", name: "에코프로비엠", market: "KOSDAQ", tier: "1조↑", themes: ["2차전지", "양극재"], note: "하이니켈 양극재 전문" },
-        { code: "034020", name: "두산에너빌리티", market: "KOSPI", tier: "1조↑", themes: ["원전", "SMR", "가스터빈"], note: "원전 기자재 및 소형모듈원전" },
-        { code: "042660", name: "한화오션", market: "KOSPI", tier: "1조↑", themes: ["조선", "방산", "LNG선"], note: "특수선 및 상선 건조" },
-        { code: "298040", name: "효성중공업", market: "KOSPI", tier: "1조↑", themes: ["전력기기", "변압기", "AI전력"], note: "초고압 변압기 및 그리드 설비" },
-        { code: "012450", name: "한화에어로스페이스", market: "KOSPI", tier: "1조↑", themes: ["방산", "우주항공", "엔진"], note: "K9 자주포 및 항공엔진" },
-        { code: "086520", name: "에코프로", market: "KOSDAQ", tier: "1조↑", themes: ["2차전지", "지주사"], note: "2차전지 소재 계열사 보유" },
-        { code: "196170", name: "알테오젠", market: "KOSDAQ", tier: "1조↑", themes: ["바이오", "플랫폼기술"], note: "피하주사 제형 변경 기술" },
-        { code: "066970", name: "엘앤에프", market: "KOSPI", tier: "1조↑", themes: ["2차전지", "양극재"], note: "NCMA 양극재 생산" },
-        { code: "267260", name: "HD현대일렉트릭", market: "KOSPI", tier: "1조↑", themes: ["전력기기", "AI전력"], note: "배전·송전 전력기기" },
-        { code: "006400", name: "삼성SDI", market: "KOSPI", tier: "1조↑", themes: ["2차전지", "전고체"], note: "각형·전고체 배터리 개발" },
-        { code: "403870", name: "HPSP", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체장비", "고압수소어닐링"], note: "전공정 열처리 장비" },
-        { code: "039030", name: "이오테크닉스", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체장비", "레이저"], note: "반도체 레이저 마커·드로잉" },
-        { code: "140860", name: "파크시스템스", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체계측", "원자현미경"], note: "산업용 AFM 장비" },
-        { code: "277810", name: "레인보우로보틱스", market: "KOSDAQ", tier: "1,000억~1조", themes: ["로봇", "협동로봇"], note: "이족보행·협동로봇 개발" },
-        { code: "058470", name: "리노공업", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체테스트", "소켓"], note: "테스트 핀 및 소켓" },
-        { code: "001570", name: "금양", market: "KOSPI", tier: "1,000억~1조", themes: ["2차전지", "원통형배터리"], note: "4695 배터리 관련 테마" },
-        { code: "095340", name: "ISC", market: "KOSDAQ", tier: "1,000억~1조", themes: ["반도체테스트", "CXL"], note: "실리콘 러버 소켓" },
-        { code: "329180", name: "HD현대중공업", market: "KOSPI", tier: "1조↑", themes: ["조선", "엔진", "해양방산"], note: "대형 조선 및 선박엔진" },
-        { code: "003670", name: "포스코퓨처엠", market: "KOSPI", tier: "1조↑", themes: ["2차전지", "양극재", "음극재"], note: "양·음극재 동시 생산" },
-        { code: "042700", name: "한미반도체", market: "KOSPI", tier: "1조↑", themes: ["HBM", "TC본더", "반도체장비"], note: "HBM 패키징 장비" },
-        { code: "028260", name: "삼성물산", market: "KOSPI", tier: "1조↑", themes: ["지주사", "원전", "바이오지분"], note: "건설·상사·바이오 지분" },
-        { code: "214150", name: "클래시스", market: "KOSDAQ", tier: "1,000억~1조", themes: ["미용의료", "에스테틱"], note: "집속초음파 의료기기" }
-      ]
     };
 
     const STORAGE_KEY = "krx_theme_flashcard_sessions_v2";
@@ -261,12 +227,9 @@
       card: document.getElementById("card"),
       frontFace: document.getElementById("frontFace"),
       backFace: document.getElementById("backFace"),
-      frontMarket: document.getElementById("frontMarket"),
-      frontTier: document.getElementById("frontTier"),
       stockName: document.getElementById("stockName"),
       stockCode: document.getElementById("stockCode"),
       backStatus: document.getElementById("backStatus"),
-      backTier: document.getElementById("backTier"),
       themeTags: document.getElementById("themeTags"),
       stockNote: document.getElementById("stockNote"),
       summaryBox: document.getElementById("summaryBox"),
@@ -370,11 +333,9 @@
       if (mode === "review") {
         el.sessionBadge.textContent = "복습 모드";
         el.sessionBadge.classList.add("review-mode");
-        el.tierFilters.classList.add("hidden");
       } else {
         el.sessionBadge.textContent = session ? `#${session.id}` : "#1";
         el.sessionBadge.classList.remove("review-mode");
-        el.tierFilters.classList.remove("hidden");
       }
 
       const { known, review } = getCounts(items);
@@ -410,11 +371,8 @@
       el.summaryBox.classList.add("hidden");
 
       const item = items[index];
-      el.frontMarket.textContent = item.market;
-      el.frontTier.textContent = item.tier;
       el.stockName.textContent = item.name;
       el.stockCode.textContent = item.code;
-      el.backTier.textContent = item.tier;
       el.stockNote.textContent = item.note || "";
       el.themeTags.innerHTML = item.themes.map(t => `<span class="tag">${t}</span>`).join("");
 
