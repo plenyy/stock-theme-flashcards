@@ -198,7 +198,8 @@
       <div id="historyList"></div>
     </div>
   </div>
-
+  
+<script src="./stocks_209.js"></script>
   <script>
     const dataset = {
       meta: {
@@ -207,7 +208,7 @@
         filters: { min_market_cap_krw: 100000000000, exclude_preferred: true, exclude_spac: true }
       },
       // 추후 실제 정리하신 종목 리스트로 이 배열만 교체하면 됩니다.
-      stocks: [
+      stocks: typeof STOCKS !== "undefined" ? STOCKS : []
         { code: "005930", name: "삼성전자", market: "KOSPI", tier: "1조↑", themes: ["반도체", "HBM", "AI메모리"], note: "국내 대표 종합 반도체" },
         { code: "000660", name: "SK하이닉스", market: "KOSPI", tier: "1조↑", themes: ["HBM", "AI반도체", "D램"], note: "AI 서버용 고대역폭 메모리 주력" },
         { code: "247540", name: "에코프로비엠", market: "KOSDAQ", tier: "1조↑", themes: ["2차전지", "양극재"], note: "하이니켈 양극재 전문" },
@@ -235,8 +236,8 @@
       ]
     };
 
-    const STORAGE_KEY = "krx_theme_flashcard_sessions_v1";
-    const REVIEW_KEY = "krx_theme_review_pool_v1";
+    const STORAGE_KEY = "krx_theme_flashcard_sessions_v2";
+    const REVIEW_KEY = "krx_theme_review_pool_v2";
     const QUIZ_SIZE = 20;
 
     let currentTier = "ALL";
