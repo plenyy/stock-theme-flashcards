@@ -135,7 +135,6 @@
       </div>
     </header>
 
-
     <div class="status-row">
       <span id="progressText">0 / 0</span>
       <span id="tallyText">알고 있음 0 · 모름 0</span>
@@ -143,17 +142,17 @@
 
     <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
 
-
     <div class="stage" id="stage">
       <div class="card" id="card">
         <div class="face front" id="frontFace">
-                    <div>
+          <div>
             <div class="stock-name" id="stockName">-</div>
             <div class="stock-code" id="stockCode">-</div>
           </div>
           <div class="hint">터치/Space 뒤집기 · ↑/위 스와이프 알고 있음 · ↓/아래 스와이프 모름</div>
         </div>
         <div class="face back" id="backFace">
+          <div class="meta-line"><span id="backStatus">미분류</span></div>
           <div>
             <div class="tags" id="themeTags"></div>
             <div class="note" id="stockNote"></div>
@@ -190,15 +189,14 @@
     </div>
   </div>
 
-<script src="./stocks_209.js"></script>
+  <script src="./stocks_209.js"></script>
   <script>
     const dataset = {
       meta: {
-        dataset_name: "KRX 테마 플래시카드 1차 덱",
+        dataset_name: "KRX 테마 플래시카드 209 덱",
         as_of_date: "2026-12-22",
         filters: { min_market_cap_krw: 100000000000, exclude_preferred: true, exclude_spac: true }
       },
-      // 추후 실제 정리하신 종목 리스트로 이 배열만 교체하면 됩니다.
       stocks: typeof STOCKS !== "undefined" ? STOCKS : []
     };
 
@@ -271,7 +269,9 @@
     }
 
     function pickRandomStocks(tier) {
-      const pool = tier === "ALL" ? dataset.stocks : dataset.stocks.filter(s => s.tier === tier);
+      const pool = (!tier || tier === "ALL")
+        ? dataset.stocks
+        : dataset.stocks.filter(s => s.tier === tier);
       const copy = [...pool];
       for (let i = copy.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -301,7 +301,6 @@
       saveSessions();
       render();
     }
-
 
     function startReviewMode() {
       if (!reviewCodes.length) {
@@ -333,9 +332,11 @@
       if (mode === "review") {
         el.sessionBadge.textContent = "복습 모드";
         el.sessionBadge.classList.add("review-mode");
+        if (el.tierFilters) el.tierFilters.classList.add("hidden");
       } else {
         el.sessionBadge.textContent = session ? `#${session.id}` : "#1";
         el.sessionBadge.classList.remove("review-mode");
+        if (el.tierFilters) el.tierFilters.classList.remove("hidden");
       }
 
       const { known, review } = getCounts(items);
@@ -346,7 +347,6 @@
       const doneCount = items.filter(i => i.status !== null).length;
       const pct = items.length ? Math.round((doneCount / items.length) * 100) : 0;
       el.progressFill.style.width = `${pct}%`;
-
 
       const finished = items.length === 0 || index >= items.length;
       if (finished) {
@@ -359,7 +359,7 @@
           el.restartQuizBtn.textContent = "새 퀴즈 시작";
         } else {
           if (session) { session.completed = true; saveSessions(); }
-          el.summaryTitle.textContent = `퀴즈 #${session.id} 완료`;
+          el.summaryTitle.textContent = `퀴즈 #${session ? session.id : 1} 완료`;
           el.summaryCounts.textContent = `알고 있음 ${known}개 · 모름(복습) ${review}개 (총 ${items.length}문항)`;
           el.restartQuizBtn.textContent = "새로운 퀴즈 시작";
         }
@@ -371,23 +371,23 @@
       el.summaryBox.classList.add("hidden");
 
       const item = items[index];
-      el.stockName.textContent = item.name;
-      el.stockCode.textContent = item.code;
+      el.stockName.textContent = item.name || "-";
+      el.stockCode.textContent = item.code || "-";
       el.stockNote.textContent = item.note || "";
-      el.themeTags.innerHTML = item.themes.map(t => `<span class="tag">${t}</span>`).join("");
+      el.themeTags.innerHTML = (item.themes || []).map(t => `<span class="tag">${t}</span>`).join("");
 
       el.frontFace.classList.remove("state-known", "state-review");
       el.backFace.classList.remove("state-known", "state-review");
       if (item.status === "known") {
         el.frontFace.classList.add("state-known");
         el.backFace.classList.add("state-known");
-        el.backStatus.textContent = "알고 있음";
+        if (el.backStatus) el.backStatus.textContent = "알고 있음";
       } else if (item.status === "review") {
         el.frontFace.classList.add("state-review");
         el.backFace.classList.add("state-review");
-        el.backStatus.textContent = "모름 (복습)";
+        if (el.backStatus) el.backStatus.textContent = "모름 (복습)";
       } else {
-        el.backStatus.textContent = "미분류";
+        if (el.backStatus) el.backStatus.textContent = "미분류";
       }
       el.card.classList.toggle("flipped", isFlipped);
     }
@@ -437,7 +437,6 @@
       if (next < 0 || next >= items.length) return;
 
       isAnimating = true;
-      // 다음(delta > 0)이면 왼쪽으로 사라지고, 이전(delta < 0)이면 오른쪽으로 사라짐
       const exitClass = delta > 0 ? "exit-left" : "exit-right";
       el.card.classList.add(exitClass);
 
@@ -545,26 +544,21 @@
     };
 
     document.getElementById("openHistoryBtn").addEventListener("click", openHistory);
-document.getElementById("closeHistoryBtn").addEventListener("click", () => el.historyModal.classList.remove("open"));
+    document.getElementById("closeHistoryBtn").addEventListener("click", () => el.historyModal.classList.remove("open"));
 
-// 모달 바깥(어두운 배경) 클릭/터치 시 닫기
-el.historyModal.addEventListener("click", (e) => {
-  if (e.target === el.historyModal) {
-    el.historyModal.classList.remove("open");
-  }
-});
+    el.historyModal.addEventListener("click", (e) => {
+      if (e.target === el.historyModal) {
+        el.historyModal.classList.remove("open");
+      }
+    });
 
-// PC에서 ESC 키로 닫기
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && el.historyModal.classList.contains("open")) {
-    el.historyModal.classList.remove("open");
-  }
-});
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && el.historyModal.classList.contains("open")) {
+        el.historyModal.classList.remove("open");
+      }
+    });
 
-
-    // 앱을 껐다 켜도 이전 미완료 회차를 이어받지 않고 새 퀴즈(초기 상태)로 시작
-    // (기존 회차 기록과 복습 목록은 localStorage에 그대로 유지됨)
-    localStorage.removeItem("krx_theme_flashcard_active_session_v1"); // 혹시 별도 키를 쓰면 정리
+    localStorage.removeItem("krx_theme_flashcard_active_session_v1");
     mode = "quiz";
     currentTier = "ALL";
     index = 0;
@@ -579,8 +573,6 @@ document.addEventListener("keydown", (e) => {
         cleanupIncompleteSessions();
       }
     });
-
-
   </script>
 </body>
 </html>
